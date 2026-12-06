@@ -6,7 +6,7 @@ import {
   uploadTaskDeliverable,
   verifyAssignedFolder,
 } from '../src/drive.mjs';
-import { computeTaskStatus } from '../src/ui-helpers.mjs';
+import { computeCountdown, computeTaskStatus, extractDriveFolderId } from '../src/ui-helpers.mjs';
 
 async function startTestServer() {
   const { server, db } = await createLocalPortalServer({ sandboxConfig: null });
@@ -332,4 +332,186 @@ test('Kaptan görev atama/düzeltme, üye onaylama ve erişim kaldırma akışla
   });
   assert.equal((await apiJson(env.baseUrl, '/api/tasks', pendingSession)).status, 403);
   assert.equal((await apiJson(env.baseUrl, '/api/shared-items', pendingSession)).status, 403);
+});
+
+test('v2 takım özellikleri: teslim inceleme (revizyon/onay), görev yorumları, toplu atama, ortak alan düzenleme ve takım rehberi', async (t) => {
+  const env = await startTestServer();
+  t.after(() => env.close());
+
+  const canerSession = await signInPersona(env.baseUrl, 'caner');
+  const uye2Session = await signInPersona(env.baseUrl, 'uye2');
+  const captainSession = await signInPersona(env.baseUrl, 'kaptan');
+  const pendingSession = await signInPersona(env.baseUrl, 'onaysiz');
+
+  const canerCtx = (await apiJson(env.baseUrl, '/api/context', canerSession)).data;
+  const canerTasks = (await apiJson(env.baseUrl, '/api/tasks', canerSession)).data.tasks;
+  const targetTask = canerTasks[0];
+
+  // 1. Yardımcı fonksiyon testleri
+  const syntheticFolderUrl = 'https://drive.google.com/drive/folders/' + 'testFolder123?usp=sharing';
+  assert.equal(extractDriveFolderId(syntheticFolderUrl), 'testFolder123');
+  assert.equal(extractDriveFolderId('ham_klasor_id_99'), 'ham_klasor_id_99');
+  assert.equal(computeCountdown('2026-12-10', '2026-12-10').label, 'Bugün son');
+  assert.equal(computeCountdown('2026-12-13', '2026-12-10').label, '3 gün kaldı');
+
+  // 2. Takım rehberi: aktif üyeye sadece ad, alt ekip ve rol döner; e-posta ve Drive ID sızmaz; onaysız 403 alır
+  assert.equal((await apiJson(env.baseUrl, '/api/team-directory', pendingSession)).status, 403);
+  const dirRes = await apiJson(env.baseUrl, '/api/team-directory', canerSession);
+  assert.equal(dirRes.status, 200);
+  assert.ok(dirRes.data.directory.length >= 3);
+  for (const entry of dirRes.data.directory) {
+    assert.equal('email' in entry, false);
+    assert.equal('drive_folder_id' in entry, false);
+    assert.equal('driveFolderId' in entry, false);
+  }
+
+  // 3. Caner teslim notuyla dosya yükler -> Kaptan revizyon ister -> Caner revize yükleyince durum 'İncelemede'ye döner -> Kaptan onaylar
+  const firstFile = new File(['İlk taslak'], 'taslak-v1.txt', { type: 'text/plain', lastModified: 1700000100000 });
+  const up1 = await uploadTaskDeliverable({
+    token: canerCtx.driveConfig.simulatedDriveToken,
+    memberId: canerCtx.member.id,
+    taskId: targetTask.id,
+    folderId: canerCtx.member.driveFolderId,
+    expectedParentId: canerCtx.driveConfig.sandboxParentId,
+    file: firstFile,
+    config: { driveOrigin: canerCtx.driveConfig.localDriveOrigin },
+  });
+  const sub1Res = await apiJson(env.baseUrl, '/api/submissions', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ ...up1, memberNote: 'İlk sürüm eklendi' }),
+  });
+  assert.equal(sub1Res.status, 201);
+  assert.equal(sub1Res.data.submission.member_note, 'İlk sürüm eklendi');
+  assert.equal(sub1Res.data.submission.review_status, 'submitted');
+  clearUploadAttempt(up1.signature);
+
+  // Üye kendi teslimini onaylayamaz (403)
+  const memberReviewAttempt = await apiJson(
+    env.baseUrl,
+    `/api/submissions/${sub1Res.data.submission.id}/review`,
+    canerSession,
+    { method: 'POST', body: JSON.stringify({ reviewStatus: 'approved' }) },
+  );
+  assert.equal(memberReviewAttempt.status, 403);
+
+  // Kaptan revizyon ister
+  const revRes = await apiJson(
+    env.baseUrl,
+    `/api/submissions/${sub1Res.data.submission.id}/review`,
+    captainSession,
+    {
+      method: 'POST',
+      body: JSON.stringify({ reviewStatus: 'revision_requested', reviewNote: 'Link bütçesi tablosunu ekle' }),
+    },
+  );
+  assert.equal(revRes.status, 200);
+  assert.equal(revRes.data.submission.review_status, 'revision_requested');
+  assert.equal(
+    computeTaskStatus(targetTask, { reviewStatus: revRes.data.submission.review_status }).label,
+    'Revizyon istendi',
+  );
+
+  // Caner revize dosya yükler -> review_status tekrar submitted olur
+  const secondFile = new File(['Revize içerik'], 'taslak-v2.txt', { type: 'text/plain', lastModified: 1700000200000 });
+  const up2 = await uploadTaskDeliverable({
+    token: canerCtx.driveConfig.simulatedDriveToken,
+    memberId: canerCtx.member.id,
+    taskId: targetTask.id,
+    folderId: canerCtx.member.driveFolderId,
+    expectedParentId: canerCtx.driveConfig.sandboxParentId,
+    file: secondFile,
+    config: { driveOrigin: canerCtx.driveConfig.localDriveOrigin },
+  });
+  const sub2Res = await apiJson(env.baseUrl, '/api/submissions', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ ...up2, memberNote: 'Link bütçesi eklendi' }),
+  });
+  assert.equal(sub2Res.status, 200);
+  assert.equal(sub2Res.data.submission.review_status, 'submitted');
+  assert.equal(sub2Res.data.submission.review_note, '');
+  clearUploadAttempt(up2.signature);
+
+  // Kaptan onaylar
+  const approveSubRes = await apiJson(
+    env.baseUrl,
+    `/api/submissions/${sub2Res.data.submission.id}/review`,
+    captainSession,
+    { method: 'POST', body: JSON.stringify({ reviewStatus: 'approved', reviewNote: 'Eline sağlık' }) },
+  );
+  assert.equal(approveSubRes.status, 200);
+  assert.equal(
+    computeTaskStatus(targetTask, { reviewStatus: approveSubRes.data.submission.review_status }).label,
+    'Onaylandı',
+  );
+
+  // 4. Görev içi yorumlar ve görev yalıtımı
+  const commentRes = await apiJson(env.baseUrl, '/api/task-comments', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ taskId: targetTask.id, body: 'Güncel tabloyu yükledim.' }),
+  });
+  assert.equal(commentRes.status, 201);
+
+  // 2. üye Caner'in görevine yorum yazamaz ve göremez
+  const uye2ForbiddenComment = await apiJson(env.baseUrl, '/api/task-comments', uye2Session, {
+    method: 'POST',
+    body: JSON.stringify({ taskId: targetTask.id, body: 'Yetkisiz yorum' }),
+  });
+  assert.equal(uye2ForbiddenComment.status, 403);
+  const uye2Comments = (await apiJson(env.baseUrl, '/api/task-comments', uye2Session)).data.comments;
+  assert.equal(uye2Comments.some((c) => c.task_id === targetTask.id), false);
+
+  // 5. Toplu görev atama, aktif hafta güncelleme, ortak alan düzenleme/silme
+  const weekRes = await apiJson(env.baseUrl, '/api/portal-settings/week', captainSession, {
+    method: 'PATCH',
+    body: JSON.stringify({ weekCode: '2026-W51' }),
+  });
+  assert.equal(weekRes.status, 200);
+  assert.equal(weekRes.data.currentWeekCode, '2026-W51');
+
+  const bulkRes = await apiJson(env.baseUrl, '/api/tasks/bulk', captainSession, {
+    method: 'POST',
+    body: JSON.stringify({
+      tasks: [
+        {
+          weekCode: '2026-W51',
+          weekLabel: 'Gelecek hafta · 14–20 Aralık',
+          assigneeId: canerCtx.member.id,
+          title: 'ÖTR taslak bölümü',
+          expectedOutput: 'PDF bölüm taslağı',
+          dueDate: '2026-12-18',
+          priority: 'high',
+        },
+        {
+          weekCode: '2026-W51',
+          weekLabel: 'Gelecek hafta · 14–20 Aralık',
+          assigneeId: '11111111-1111-4111-8111-111111111102',
+          title: 'ÖTR taslak bölümü',
+          expectedOutput: 'PDF bölüm taslağı',
+          dueDate: '2026-12-18',
+          priority: 'high',
+        },
+      ],
+    }),
+  });
+  assert.equal(bulkRes.status, 201);
+  assert.equal(bulkRes.data.tasks.length, 2);
+
+  const sharedCreate = await apiJson(env.baseUrl, '/api/shared-items', captainSession, {
+    method: 'POST',
+    body: JSON.stringify({
+      category: 'meeting',
+      title: 'Test Koordinasyon Toplantısı',
+      eventDate: '2026-12-15',
+      decisions: ['Karar 1', 'Karar 2'],
+    }),
+  });
+  assert.equal(sharedCreate.status, 201);
+  const sharedPatch = await apiJson(
+    env.baseUrl,
+    `/api/shared-items/${sharedCreate.data.sharedItem.id}`,
+    captainSession,
+    { method: 'PATCH', body: JSON.stringify({ title: 'Güncel Toplantı' }) },
+  );
+  assert.equal(sharedPatch.status, 200);
+  assert.equal(sharedPatch.data.sharedItem.title, 'Güncel Toplantı');
 });
