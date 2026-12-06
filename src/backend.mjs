@@ -12,8 +12,11 @@ function mapTaskFromDb(row) {
     weekLabel: row.week_label ?? row.weekLabel,
     assigneeId: row.assignee_id ?? row.assigneeId,
     title: row.title,
+    description: row.description ?? '',
     expectedOutput: row.expected_output ?? row.expectedOutput,
     dueDate: row.due_date ?? row.dueDate,
+    priority: row.priority ?? 'normal',
+    subteamTag: row.subteam_tag ?? row.subteamTag ?? '',
     resourceLinks: Array.isArray(row.resource_links ?? row.resourceLinks)
       ? (row.resource_links ?? row.resourceLinks)
       : [],
@@ -34,7 +37,13 @@ function mapSubmissionFromDb(row) {
     mimeType: row.mime_type ?? row.mimeType,
     fileSizeBytes: Number(row.file_size_bytes ?? row.fileSizeBytes ?? 0),
     driveWebUrl: row.drive_web_url ?? row.driveWebUrl,
+    memberNote: row.member_note ?? row.memberNote ?? '',
+    reviewStatus: row.review_status ?? row.reviewStatus ?? 'submitted',
+    reviewNote: row.review_note ?? row.reviewNote ?? '',
+    reviewedAt: row.reviewed_at ?? row.reviewedAt ?? null,
+    reviewedBy: row.reviewed_by ?? row.reviewedBy ?? null,
     submittedAt: row.submitted_at ?? row.submittedAt,
+    updatedAt: row.updated_at ?? row.updatedAt ?? null,
   };
 }
 
@@ -53,15 +62,63 @@ function mapMemberFromDb(row) {
 }
 
 function mapSharedItemFromDb(row) {
+  const rawDecisions = row.decisions ?? [];
   return {
     id: row.id,
     category: row.category,
     title: row.title,
     summary: row.summary ?? '',
     eventLabel: row.event_label ?? row.eventLabel ?? '',
+    eventDate: row.event_date ?? row.eventDate ?? '',
+    subteamScope: row.subteam_scope ?? row.subteamScope ?? 'Tüm Takım',
+    decisions: Array.isArray(rawDecisions) ? rawDecisions : [],
     externalUrl: row.external_url ?? row.externalUrl ?? '',
     pinned: Boolean(row.pinned),
     createdAt: row.created_at ?? row.createdAt,
+  };
+}
+
+function mapCommentFromDb(row) {
+  return {
+    id: row.id,
+    taskId: row.task_id ?? row.taskId,
+    authorId: row.author_id ?? row.authorId,
+    authorName: row.author_name ?? row.authorName,
+    authorRole: row.author_role ?? row.authorRole ?? 'member',
+    body: row.body,
+    createdAt: row.created_at ?? row.createdAt,
+  };
+}
+
+function toTaskDbPayload(taskInput) {
+  return {
+    week_code: taskInput.weekCode,
+    week_label: taskInput.weekLabel,
+    assignee_id: taskInput.assigneeId,
+    title: taskInput.title,
+    description: (taskInput.description || '').trim(),
+    expected_output: taskInput.expectedOutput,
+    due_date: taskInput.dueDate,
+    priority: taskInput.priority || 'normal',
+    subteam_tag: taskInput.subteamTag?.trim() || null,
+    resource_links: taskInput.resourceLinks ?? [],
+    published: taskInput.published !== false,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function toSharedItemDbPayload(itemInput) {
+  return {
+    category: itemInput.category,
+    title: itemInput.title.trim(),
+    summary: (itemInput.summary || '').trim(),
+    event_label: itemInput.eventLabel?.trim() || null,
+    event_date: itemInput.eventDate?.trim() || null,
+    subteam_scope: (itemInput.subteamScope || 'Tüm Takım').trim(),
+    decisions: Array.isArray(itemInput.decisions) ? itemInput.decisions : [],
+    external_url: itemInput.externalUrl?.trim() || null,
+    pinned: Boolean(itemInput.pinned),
+    updated_at: new Date().toISOString(),
   };
 }
 
@@ -175,7 +232,8 @@ class SupabasePortalBackend {
       throw err;
     }
     if (res.status === 204) return null;
-    return res.json();
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
   }
 
   isConfigured() {
@@ -235,15 +293,19 @@ class SupabasePortalBackend {
       this.#rest('/rest/v1/tasks?select=*&order=due_date.asc,created_at.desc'),
       this.#rest('/rest/v1/submissions?select=*&order=submitted_at.desc'),
       this.#rest('/rest/v1/shared_items?select=*&order=pinned.desc,created_at.desc'),
+      this.#rest('/rest/v1/task_comments?select=*&order=created_at.asc'),
+      this.#rest('/rest/v1/rpc/get_team_directory', { method: 'POST', body: '{}' }),
     ];
     if (role === 'captain') {
       requests.push(this.#rest('/rest/v1/members?select=*&order=display_name.asc'));
     }
-    const [tasks, submissions, sharedItems, members = []] = await Promise.all(requests);
+    const [tasks, submissions, sharedItems, taskComments, teamDirectory, members = []] = await Promise.all(requests);
     return {
       tasks: (tasks ?? []).map(mapTaskFromDb),
       submissions: (submissions ?? []).map(mapSubmissionFromDb),
       sharedItems: (sharedItems ?? []).map(mapSharedItemFromDb),
+      taskComments: (taskComments ?? []).map(mapCommentFromDb),
+      teamDirectory: Array.isArray(teamDirectory) ? teamDirectory : [],
       members: (members ?? []).map(mapMemberFromDb),
     };
   }
@@ -255,7 +317,7 @@ class SupabasePortalBackend {
     });
   }
 
-  async recordSubmission(payload, driveAccessToken = '') {
+  async recordSubmission(payload, driveAccessToken = '', memberNote = '') {
     if (this.edgeVerifySubmissionUrl && !this.edgeVerifySubmissionUrl.includes('YOUR_PROJECT_REF')) {
       const token = await this.#ensureValidToken();
       const res = await fetch(this.edgeVerifySubmissionUrl, {
@@ -269,6 +331,7 @@ class SupabasePortalBackend {
           clientUploadKey: payload.clientUploadKey,
           driveFileId: payload.driveFileId,
           driveAccessToken,
+          memberNote,
         }),
       });
       const data = await res.json();
@@ -290,23 +353,26 @@ class SupabasePortalBackend {
         p_file_name: payload.fileName,
         p_mime_type: payload.mimeType,
         p_file_size_bytes: payload.fileSizeBytes,
+        p_member_note: memberNote,
+      }),
+    });
+    return mapSubmissionFromDb(row);
+  }
+
+  async reviewSubmission(submissionId, reviewStatus, reviewNote = '') {
+    const row = await this.#rest('/rest/v1/rpc/review_submission', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_submission_id: submissionId,
+        p_review_status: reviewStatus,
+        p_review_note: reviewNote,
       }),
     });
     return mapSubmissionFromDb(row);
   }
 
   async saveTask(taskInput) {
-    const dbPayload = {
-      week_code: taskInput.weekCode,
-      week_label: taskInput.weekLabel,
-      assignee_id: taskInput.assigneeId,
-      title: taskInput.title,
-      expected_output: taskInput.expectedOutput,
-      due_date: taskInput.dueDate,
-      resource_links: taskInput.resourceLinks ?? [],
-      published: taskInput.published !== false,
-      updated_at: new Date().toISOString(),
-    };
+    const dbPayload = toTaskDbPayload(taskInput);
     if (taskInput.id) {
       const rows = await this.#rest(`/rest/v1/tasks?id=eq.${encodeURIComponent(taskInput.id)}`, {
         method: 'PATCH',
@@ -321,6 +387,35 @@ class SupabasePortalBackend {
       body: JSON.stringify(dbPayload),
     });
     return mapTaskFromDb(rows[0]);
+  }
+
+  async createTasksBulk(taskInputs) {
+    const rows = await this.#rest('/rest/v1/tasks', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(taskInputs.map(toTaskDbPayload)),
+    });
+    return (rows ?? []).map(mapTaskFromDb);
+  }
+
+  async deleteTask(taskId) {
+    await this.#rest(`/rest/v1/tasks?id=eq.${encodeURIComponent(taskId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async addTaskComment(taskId, body) {
+    const row = await this.#rest('/rest/v1/rpc/add_task_comment', {
+      method: 'POST',
+      body: JSON.stringify({ p_task_id: taskId, p_body: body }),
+    });
+    return mapCommentFromDb(row);
+  }
+
+  async deleteTaskComment(commentId) {
+    await this.#rest(`/rest/v1/task_comments?id=eq.${encodeURIComponent(commentId)}`, {
+      method: 'DELETE',
+    });
   }
 
   async saveMember(memberInput) {
@@ -351,20 +446,34 @@ class SupabasePortalBackend {
   }
 
   async saveSharedItem(itemInput) {
-    const dbPayload = {
-      category: itemInput.category,
-      title: itemInput.title.trim(),
-      summary: (itemInput.summary || '').trim(),
-      event_label: itemInput.eventLabel?.trim() || null,
-      external_url: itemInput.externalUrl?.trim() || null,
-      pinned: Boolean(itemInput.pinned),
-    };
+    const dbPayload = toSharedItemDbPayload(itemInput);
+    if (itemInput.id) {
+      const rows = await this.#rest(`/rest/v1/shared_items?id=eq.${encodeURIComponent(itemInput.id)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(dbPayload),
+      });
+      return mapSharedItemFromDb(rows[0]);
+    }
     const rows = await this.#rest('/rest/v1/shared_items', {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify(dbPayload),
     });
     return mapSharedItemFromDb(rows[0]);
+  }
+
+  async deleteSharedItem(itemId) {
+    await this.#rest(`/rest/v1/shared_items?id=eq.${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async updateActiveWeek(weekCode) {
+    return this.#rest('/rest/v1/rpc/update_portal_week', {
+      method: 'POST',
+      body: JSON.stringify({ p_week_code: weekCode }),
+    });
   }
 }
 
@@ -469,15 +578,19 @@ class LocalApiPortalBackend {
       this.#api('/api/tasks'),
       this.#api('/api/submissions'),
       this.#api('/api/shared-items'),
+      this.#api('/api/task-comments'),
+      this.#api('/api/team-directory'),
     ];
     if (role === 'captain') {
       requests.push(this.#api('/api/members'));
     }
-    const [tasksRes, subsRes, sharedRes, membersRes] = await Promise.all(requests);
+    const [tasksRes, subsRes, sharedRes, commentsRes, dirRes, membersRes] = await Promise.all(requests);
     return {
       tasks: (tasksRes.tasks ?? []).map(mapTaskFromDb),
       submissions: (subsRes.submissions ?? []).map(mapSubmissionFromDb),
       sharedItems: (sharedRes.sharedItems ?? []).map(mapSharedItemFromDb),
+      taskComments: (commentsRes.comments ?? []).map(mapCommentFromDb),
+      teamDirectory: dirRes.directory ?? [],
       members: (membersRes?.members ?? []).map(mapMemberFromDb),
     };
   }
@@ -489,10 +602,18 @@ class LocalApiPortalBackend {
     });
   }
 
-  async recordSubmission(payload, driveAccessToken = '') {
+  async recordSubmission(payload, driveAccessToken = '', memberNote = '') {
     const res = await this.#api('/api/submissions', {
       method: 'POST',
-      body: JSON.stringify({ ...payload, driveAccessToken }),
+      body: JSON.stringify({ ...payload, driveAccessToken, memberNote }),
+    });
+    return mapSubmissionFromDb(res.submission);
+  }
+
+  async reviewSubmission(submissionId, reviewStatus, reviewNote = '') {
+    const res = await this.#api(`/api/submissions/${encodeURIComponent(submissionId)}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewStatus, reviewNote }),
     });
     return mapSubmissionFromDb(res.submission);
   }
@@ -508,6 +629,34 @@ class LocalApiPortalBackend {
     return mapTaskFromDb(res.task);
   }
 
+  async createTasksBulk(taskInputs) {
+    const res = await this.#api('/api/tasks/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ tasks: taskInputs }),
+    });
+    return (res.tasks ?? []).map(mapTaskFromDb);
+  }
+
+  async deleteTask(taskId) {
+    await this.#api(`/api/tasks/${encodeURIComponent(taskId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async addTaskComment(taskId, body) {
+    const res = await this.#api('/api/task-comments', {
+      method: 'POST',
+      body: JSON.stringify({ taskId, body }),
+    });
+    return mapCommentFromDb(res.comment);
+  }
+
+  async deleteTaskComment(commentId) {
+    await this.#api(`/api/task-comments/${encodeURIComponent(commentId)}`, {
+      method: 'DELETE',
+    });
+  }
+
   async saveMember(memberInput) {
     const res = await this.#api(
       memberInput.id ? `/api/members/${encodeURIComponent(memberInput.id)}` : '/api/members',
@@ -520,11 +669,27 @@ class LocalApiPortalBackend {
   }
 
   async saveSharedItem(itemInput) {
-    const res = await this.#api('/api/shared-items', {
-      method: 'POST',
-      body: JSON.stringify(itemInput),
-    });
+    const res = await this.#api(
+      itemInput.id ? `/api/shared-items/${encodeURIComponent(itemInput.id)}` : '/api/shared-items',
+      {
+        method: itemInput.id ? 'PATCH' : 'POST',
+        body: JSON.stringify(itemInput),
+      },
+    );
     return mapSharedItemFromDb(res.sharedItem);
+  }
+
+  async deleteSharedItem(itemId) {
+    await this.#api(`/api/shared-items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async updateActiveWeek(weekCode) {
+    return this.#api('/api/portal-settings/week', {
+      method: 'PATCH',
+      body: JSON.stringify({ weekCode }),
+    });
   }
 }
 
