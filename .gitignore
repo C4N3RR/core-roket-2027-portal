@@ -1,0 +1,15 @@
+# Local secrets, tokens, and private test settings (NEVER commit)
+*.local.json
+pilot.local.json
+runtime-config.json
+local/
+.env
+.env.*
+
+# Build & test outputs
+dist/
+node_modules/
+test-artifacts/
+*.log
+.DS_Store
+Thumbs.db
