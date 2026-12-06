@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="CORE Roket 2027 haftalık görev, kişisel Drive teslim ve ortak alan portalı">
+  <title>CORE Roket 2027 · Takım Portalı</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('core_roket_theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css">
+  <script defer src="https://accounts.google.com/gsi/client"></script>
+  <script defer src="https://apis.google.com/js/api.js"></script>
+  <script type="module" src="./src/main.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">İçeriğe geç</a>
+
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand-group">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">CORE Roket 2027</span>
+        <span id="role-pill" class="role-pill" hidden></span>
+      </div>
+
+      <nav id="primary-nav" class="primary-nav" aria-label="Portal bölümleri" hidden></nav>
+
+      <div class="topbar-controls">
+        <button
+          id="theme-toggle"
+          type="button"
+          class="ghost-btn icon-text-btn"
+          aria-label="Karanlık modu değiştir"
+          aria-pressed="false"
+        >
+          <span id="theme-toggle-icon" aria-hidden="true">◐</span>
+          <span id="theme-toggle-label">Koyu</span>
+        </button>
+        <button id="signout-btn" type="button" class="ghost-btn" hidden>Çıkış</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="shell main-area">
+    <div id="global-banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- Yükleniyor durumu -->
+    <section id="loading-view" class="card calm-card" aria-busy="true">
+      <p class="muted-copy">Oturum kontrol ediliyor…</p>
+    </section>
+
+    <!-- Giriş Ekranı -->
+    <section id="auth-view" class="auth-layout" aria-labelledby="auth-heading" hidden>
+      <div class="card auth-card">
+        <p class="eyebrow">Takım Çalışma Alanı</p>
+        <h1 id="auth-heading">Haftalık görevler ve teslimler</h1>
+        <p class="lead-copy">
+          Onaylı takım Google hesabınla giriş yap. Haftalık görevlerini gör, çıktını doğrudan kişisel Drive klasörüne yükle.
+        </p>
+
+        <div class="auth-actions">
+          <button id="google-signin-btn" type="button" class="primary-btn full-mobile-btn">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M21.35 11.1H12v2.92h5.35c-.25 1.4-.98 2.52-2.1 3.27v2.7h3.4c1.99-1.83 3.13-4.54 3.13-7.8 0-.55-.06-1.08-.18-1.59z"/>
+              <path fill="currentColor" d="M12 21c2.84 0 5.23-.94 6.97-2.55l-3.4-2.7c-.94.64-2.15 1.02-3.57 1.02-2.74 0-5.06-1.85-5.89-4.34H2.6v2.78A10.5 10.5 0 0 0 12 21z" opacity=".86"/>
+              <path fill="currentColor" d="M6.11 12.43a6.3 6.3 0 0 1 0-3.86V5.79H2.6a10.5 10.5 0 0 0 0 9.42l3.51-2.78z" opacity=".72"/>
+              <path fill="currentColor" d="M12 6.23c1.54 0 2.93.53 4.02 1.57l3.01-3.01C17.22 3.1 14.84 2 12 2A10.5 10.5 0 0 0 2.6 5.79l3.51 2.78C6.94 8.08 9.26 6.23 12 6.23z" opacity=".92"/>
+            </svg>
+            <span>Google ile giriş yap</span>
+          </button>
+        </div>
+
+        <p id="auth-error" class="inline-feedback error-text" role="alert" hidden></p>
+
+        <!-- Yalnızca localhost doğrulama sunucusunda görünür; GitHub Pages statik yayında gizlidir -->
+        <div id="local-persona-box" class="local-persona-box" hidden>
+          <p class="section-caption">Yerel doğrulama oturumları (yalnızca localhost)</p>
+          <div id="local-persona-list" class="persona-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Onaysız veya Erişimi Kaldırılmış Hesap Ekranı -->
+    <section id="gate-view" class="card gate-card" aria-labelledby="gate-heading" hidden>
+      <p id="gate-badge" class="status-pill" data-tone="pending">Onay bekliyor</p>
+      <h1 id="gate-heading">Üyelik onayı bekleniyor</h1>
+      <p id="gate-copy" class="lead-copy">
+        Bu hesap henüz aktif takım listesinde doğrulanmadı. Kaptan onaylayıp kişisel Drive klasörünü eşlediğinde görevler ve ortak alan açılır.
+      </p>
+      <p id="gate-account" class="muted-copy"></p>
+      <div class="row-actions">
+        <button id="gate-refresh-btn" type="button" class="secondary-btn">Durumu yenile</button>
+        <button id="gate-signout-btn" type="button" class="ghost-btn">Farklı hesap seç</button>
+      </div>
+    </section>
+
+    <!-- Üye (ve Kaptan Kişisel) Görevlerim Ekranı -->
+    <section id="my-tasks-view" class="portal-section" aria-labelledby="my-tasks-heading" hidden>
+      <div class="section-header">
+        <div>
+          <h1 id="my-tasks-heading">Görevlerim</h1>
+          <p id="my-tasks-subtitle" class="section-caption">Bu hafta</p>
+        </div>
+        <div id="folder-connection-chip" class="folder-chip"></div>
+      </div>
+
+      <div id="my-tasks-list" class="task-stack" role="list"></div>
+    </section>
+
+    <!-- Ortak Alan Ekranı -->
+    <section id="shared-view" class="portal-section" aria-labelledby="shared-heading" hidden>
+      <div class="section-header">
+        <div>
+          <h1 id="shared-heading">Ortak Alan</h1>
+          <p class="section-caption">Takvim, duyurular, şartnameler ve haftalık PDF arşivi</p>
+        </div>
+        <button id="open-shared-modal-btn" type="button" class="secondary-btn" hidden>İçerik ekle</button>
+      </div>
+
+      <div id="shared-category-bar" class="filter-pills" role="toolbar" aria-label="Ortak alan kategorileri"></div>
+
+      <form id="shared-form" class="card form-card" hidden>
+        <div class="form-header">
+          <h2>Ortak alana kayıt ekle</h2>
+          <button type="button" id="cancel-shared-form-btn" class="ghost-btn">Kapat</button>
+        </div>
+        <div class="form-grid">
+          <label>Kategori
+            <select name="category" required>
+              <option value="announcement">Duyuru</option>
+              <option value="calendar">Takvim</option>
+              <option value="spec">Şartname</option>
+              <option value="training">Eğitim kaynağı</option>
+              <option value="weekly_pdf">Haftalık PDF arşivi</option>
+            </select>
+          </label>
+          <label>Tarih veya hafta etiketi
+            <input name="eventLabel" placeholder="Örn. 12 Aralık · 20:00">
+          </label>
+          <label class="span-full">Başlık
+            <input name="title" required maxlength="140" placeholder="Örn. Ön Tasarım Raporu şablonu">
+          </label>
+          <label class="span-full">Kısa açıklama
+            <input name="summary" maxlength="240" placeholder="Tek cümlelik özet">
+          </label>
+          <label class="span-full">Drive veya belge bağlantısı (isteğe bağlı)
+            <input name="externalUrl" type="url" placeholder="https://drive.google.com/...">
+          </label>
+          <label class="checkbox-label span-full">
+            <input type="checkbox" name="pinned">
+            <span>Üstte sabitle</span>
+          </label>
+        </div>
+        <div class="row-actions">
+          <button type="submit" class="primary-btn">Yayımla</button>
+        </div>
+      </form>
+
+      <div id="shared-items-list" class="shared-grid"></div>
+    </section>
+
+    <!-- Kaptan: Teslimler İzleme Ekranı -->
+    <section id="captain-submissions-view" class="portal-section" aria-labelledby="submissions-heading" hidden>
+      <div class="section-header">
+        <div>
+          <h1 id="submissions-heading">Teslimler</h1>
+          <p id="submissions-summary" class="section-caption">Takım teslim durumu</p>
+        </div>
+        <button id="quick-assign-btn" type="button" class="primary-btn">Görev ata</button>
+      </div>
+
+      <div class="filters-bar" aria-label="Teslim filtreleri">
+        <label class="filter-control">
+          <span class="sr-only">Hafta süzgeci</span>
+          <select id="filter-week"></select>
+        </label>
+        <label class="filter-control">
+          <span class="sr-only">Üye süzgeci</span>
+          <select id="filter-member"></select>
+        </label>
+        <label class="filter-control">
+          <span class="sr-only">Durum süzgeci</span>
+          <select id="filter-status">
+            <option value="all">Tüm durumlar</option>
+            <option value="submitted">Teslim edildi</option>
+            <option value="pending">Bekliyor</option>
+            <option value="overdue">Gecikti · Bekliyor</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="card table-card">
+        <table class="portal-table" aria-describedby="submissions-summary">
+          <thead>
+            <tr>
+              <th scope="col">Üye</th>
+              <th scope="col">Görev</th>
+              <th scope="col">Hafta · Son Tarih</th>
+              <th scope="col">Durum</th>
+              <th scope="col">Teslim</th>
+            </tr>
+          </thead>
+          <tbody id="captain-submissions-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Kaptan: Görev Atama ve Düzenleme Ekranı -->
+    <section id="captain-tasks-view" class="portal-section" aria-labelledby="captain-tasks-heading" hidden>
+      <div class="section-header">
+        <div>
+          <h1 id="captain-tasks-heading">Görevler</h1>
+          <p class="section-caption">Haftalık kişisel görev oluşturma ve düzeltme</p>
+        </div>
+        <button id="new-task-btn" type="button" class="primary-btn">Yeni görev</button>
+      </div>
+
+      <form id="task-editor-form" class="card form-card" hidden>
+        <div class="form-header">
+          <h2 id="task-form-title">Haftalık görev ata</h2>
+          <button type="button" id="cancel-task-form-btn" class="ghost-btn">Vazgeç</button>
+        </div>
+        <input type="hidden" name="id">
+        <div class="form-grid">
+          <label>Hafta kodu
+            <input name="weekCode" required placeholder="2026-W50">
+          </label>
+          <label>Hafta başlığı
+            <input name="weekLabel" required placeholder="Bu hafta · 7–13 Aralık">
+          </label>
+          <label>Üye
+            <select name="assigneeId" id="task-assignee-select" required></select>
+          </label>
+          <label>Son tarih
+            <input type="date" name="dueDate" required>
+          </label>
+          <label class="span-full">Görev adı
+            <input name="title" required maxlength="140" placeholder="Örn. Kaynak özeti">
+          </label>
+          <label class="span-full">Beklenen çıktı
+            <input name="expectedOutput" required maxlength="240" placeholder="Örn. Tek sayfa PDF özet tablosu">
+          </label>
+          <label class="span-full">İlgili kaynaklar (her satıra Başlık | https://...)
+            <textarea name="resourcesRaw" rows="2" placeholder="Şartname Özeti | https://drive.google.com/..."></textarea>
+          </label>
+        </div>
+        <div class="row-actions">
+          <button type="submit" id="save-task-submit-btn" class="primary-btn">Görevi yayımla</button>
+        </div>
+      </form>
+
+      <div id="captain-tasks-list" class="task-stack"></div>
+    </section>
+
+    <!-- Kaptan: Üye Onayı ve Drive Klasör Eşleme Ekranı -->
+    <section id="captain-members-view" class="portal-section" aria-labelledby="captain-members-heading" hidden>
+      <div class="section-header">
+        <div>
+          <h1 id="captain-members-heading">Üyeler</h1>
+          <p class="section-caption">Üyelik onayı, kişisel Drive klasör kimliği ve erişim yönetimi</p>
+        </div>
+        <button id="new-member-btn" type="button" class="primary-btn">Üye ekle</button>
+      </div>
+
+      <form id="member-editor-form" class="card form-card" hidden>
+        <div class="form-header">
+          <h2 id="member-form-title">Üye tanımla veya düzenle</h2>
+          <button type="button" id="cancel-member-form-btn" class="ghost-btn">Vazgeç</button>
+        </div>
+        <input type="hidden" name="id">
+        <div class="form-grid">
+          <label>Ad Soyad
+            <input name="displayName" required maxlength="80" placeholder="Üye adı">
+          </label>
+          <label>Google e-posta adresi
+            <input type="email" name="email" required placeholder="uye@example.com">
+          </label>
+          <label>Alt ekip
+            <input name="subteam" maxlength="40" placeholder="Örn. Aviyonik">
+          </label>
+          <label>Rol ve erişim durumu
+            <select name="status">
+              <option value="active">Onaylı (Aktif)</option>
+              <option value="pending">Onay bekliyor</option>
+              <option value="revoked">Erişim kaldırıldı</option>
+            </select>
+          </label>
+          <label>Drive klasör kimliği (ID)
+            <input name="driveFolderId" placeholder="Kişisel teslim klasörü ID">
+          </label>
+          <label>Klasör yolu etiketi
+            <input name="driveFolderLabel" placeholder="06 - Kişisel Görev Teslimleri / Üye">
+          </label>
+          <input type="hidden" name="role" value="member">
+        </div>
+        <div class="row-actions">
+          <button type="submit" class="primary-btn">Üyeyi kaydet</button>
+        </div>
+      </form>
+
+      <div id="captain-members-list" class="member-stack"></div>
+    </section>
+  </main>
+</body>
+</html>

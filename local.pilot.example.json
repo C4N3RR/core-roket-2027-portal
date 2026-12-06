@@ -1,0 +1,9 @@
+{
+  "clientId": "WEB_CLIENT_ID.apps.googleusercontent.com",
+  "projectNumber": "GOOGLE_CLOUD_PROJECT_NUMBER",
+  "pickerKey": "RESTRICTED_PICKER_BROWSER_KEY",
+  "sandboxRootFolderId": "PRIVATE_SANDBOX_ROOT_FOLDER_ID",
+  "sandboxParentId": "PRIVATE_TEST_SUBMISSIONS_FOLDER_ID",
+  "folderId": "ASSIGNED_TEST_MEMBER_FOLDER_ID",
+  "accountEmail": "test-member@example.com"
+}

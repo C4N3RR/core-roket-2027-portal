@@ -1,0 +1,16 @@
+{
+  "name": "core-roket-2027-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CORE Roket 2027 takım görev, teslim ve ortak alan portalı",
+  "scripts": {
+    "start": "node scripts/local-server.mjs",
+    "test": "node --test tests/portal.test.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "build:pages": "node scripts/build-pages.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
