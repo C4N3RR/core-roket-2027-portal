@@ -23,6 +23,7 @@ const STATIC_FILES = new Map([
   ['/src/backend.mjs', ['src/backend.mjs', 'text/javascript; charset=utf-8']],
   ['/src/drive.mjs', ['src/drive.mjs', 'text/javascript; charset=utf-8']],
   ['/src/ui-helpers.mjs', ['src/ui-helpers.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/icons.mjs', ['src/icons.mjs', 'text/javascript; charset=utf-8']],
 ]);
 
 async function loadOptionalSandboxConfig() {
@@ -149,8 +150,11 @@ function createSeedState(sandboxConfig) {
       week_label: 'Bu hafta · 7–13 Aralık',
       assignee_id: members[0].id,
       title: 'Kaynak özeti',
+      description: 'Uçuş bilgisayarı ve LoRa telemetri modülü için güncel literatür karşılaştırmasını tamamla.',
       expected_output: 'Aviyonik telemetri literatür taraması — tek sayfa PDF veya metin özeti',
       due_date: '2026-12-11',
+      priority: 'high',
+      subteam_tag: 'Aviyonik',
       resource_links: [
         { title: 'Özet Şablonu (Test)', url: 'https://example.com/core-2027-ozet-sablonu.pdf' },
       ],
@@ -163,8 +167,11 @@ function createSeedState(sandboxConfig) {
       week_label: 'Bu hafta · 7–13 Aralık',
       assignee_id: members[1].id,
       title: 'Not özeti',
+      description: 'Yanma odası basınç ölçüm sensörü seçimi ve test standı kararlarını özetle.',
       expected_output: 'İtki alt ekip toplantı karar özeti (PDF / TXT)',
       due_date: '2026-12-12',
+      priority: 'normal',
+      subteam_tag: 'İtki',
       resource_links: [],
       published: true,
       updated_at: '2026-12-06T00:00:00Z',
@@ -178,8 +185,11 @@ function createSeedState(sandboxConfig) {
       week_label: 'Bu hafta · 7–13 Aralık',
       assignee_id: '11111111-1111-4111-8111-111111111199',
       title: 'Kaynak özeti (Kişisel Drive Testi)',
+      description: 'Özel test klasörüne tekilleştirilmiş yükleme doğrulaması.',
       expected_output: 'Özel kişisel test klasörüne yüklenecek deneme teslim belgesi',
       due_date: '2026-12-11',
+      priority: 'normal',
+      subteam_tag: 'Test Ortamı',
       resource_links: [],
       published: true,
       updated_at: '2026-12-06T00:00:00Z',
@@ -193,9 +203,25 @@ function createSeedState(sandboxConfig) {
       title: 'Haftalık görev teslim düzeni başladı',
       summary: 'Kişisel görev çıktıları doğrudan atanmış Drive klasörüne portal üzerinden yüklenir.',
       event_label: '6 Aralık',
+      event_date: null,
+      subteam_scope: 'Tüm Takım',
+      decisions: [],
       external_url: '',
       pinned: true,
       created_at: '2026-12-06T00:00:00Z',
+    },
+    {
+      id: '33333333-3333-4333-8333-333333333306',
+      category: 'milestone',
+      title: 'Ön Tasarım Raporu (ÖTR) Teslimi',
+      summary: 'Tüm alt ekiplerin hesaplama, CAD ve sistem mimarisi bölümlerinin birleştirilmesi.',
+      event_label: '15 Şubat 2027',
+      event_date: '2027-02-15',
+      subteam_scope: 'Tüm Takım',
+      decisions: [],
+      external_url: '',
+      pinned: true,
+      created_at: '2026-12-06T12:00:00Z',
     },
     {
       id: '33333333-3333-4333-8333-333333333302',
@@ -203,9 +229,29 @@ function createSeedState(sandboxConfig) {
       title: 'Alt ekip haftalık değerlendirme toplantısı',
       summary: 'Ön tasarım çıktıları ve açık aksiyonların gözden geçirilmesi.',
       event_label: '12 Aralık · 20:00',
+      event_date: '2026-12-12',
+      subteam_scope: 'Tüm Takım',
+      decisions: [],
       external_url: '',
       pinned: false,
       created_at: '2026-12-05T18:00:00Z',
+    },
+    {
+      id: '33333333-3333-4333-8333-333333333307',
+      category: 'meeting',
+      title: 'Hafta 50 Genel Koordinasyon Toplantısı',
+      summary: 'Haftalık görev dağılımı ve alt sistem arayüz kararları.',
+      event_label: '6 Aralık · 20:00',
+      event_date: '2026-12-06',
+      subteam_scope: 'Tüm Takım',
+      decisions: [
+        'Aviyonik ve kurtarma arayüz şemaları cuma akşamına kadar kesinleşecek',
+        'Haftalık çıktılar yalnızca portal üzerinden kişisel Drive klasörüne yüklenecek',
+        'ÖTR şablon başlıkları alt ekip liderlerince paylaşılacak',
+      ],
+      external_url: '',
+      pinned: false,
+      created_at: '2026-12-06T17:00:00Z',
     },
     {
       id: '33333333-3333-4333-8333-333333333303',
@@ -213,6 +259,9 @@ function createSeedState(sandboxConfig) {
       title: '2027 Yarışma Teknik Şartname Özeti',
       summary: 'İrtifa, faydalı yük ve kurtarma alt sistem gereksinimleri başvuru belgesi.',
       event_label: 'Sürüm 1.2',
+      event_date: null,
+      subteam_scope: 'Tüm Takım',
+      decisions: [],
       external_url: 'https://example.com/core-2027-sartname-ozeti.pdf',
       pinned: false,
       created_at: '2026-12-04T12:00:00Z',
@@ -223,6 +272,9 @@ function createSeedState(sandboxConfig) {
       title: 'OpenRocket ve Teknik Raporlama Başlangıç Rehberi',
       summary: 'Yeni üyeler için simülasyon doğrulama adımları ve kaynakça kuralları.',
       event_label: 'Eğitim',
+      event_date: null,
+      subteam_scope: 'Tüm Takım',
+      decisions: [],
       external_url: 'https://example.com/core-2027-egitim-rehberi.pdf',
       pinned: false,
       created_at: '2026-12-03T12:00:00Z',
@@ -233,9 +285,24 @@ function createSeedState(sandboxConfig) {
       title: 'Hafta 09 Çalışma Bülteni (PDF Arşiv)',
       summary: 'Geçen haftanın görev özetleri ve test notları arşivi.',
       event_label: '2026-W49',
+      event_date: null,
+      subteam_scope: 'Tüm Takım',
+      decisions: [],
       external_url: 'https://example.com/core-2027-hafta-09-arsiv.pdf',
       pinned: false,
       created_at: '2026-11-30T12:00:00Z',
+    },
+  ];
+
+  const taskComments = [
+    {
+      id: '44444444-4444-4444-8444-444444444401',
+      task_id: tasks[0].id,
+      author_id: members[2].id,
+      author_name: members[2].display_name,
+      author_role: 'captain',
+      body: 'Kaynak özetinde 433 MHz ve 868 MHz menzil karşılaştırmasını tabloya eklemeyi unutma.',
+      created_at: '2026-12-06T09:15:00Z',
     },
   ];
 
@@ -250,7 +317,7 @@ function createSeedState(sandboxConfig) {
         parents: [parentFolderId],
         trashed: false,
         ownerMemberId: members[0].id,
-        allowedMemberIds: new Set([members[0].id, members[2].id]), // Yükleyen üye ve kaptan erişebilir; diğer üye erişemez!
+        allowedMemberIds: new Set([members[0].id, members[2].id]),
         revokedForOwner: false,
       },
     ],
@@ -271,18 +338,20 @@ function createSeedState(sandboxConfig) {
 
   return {
     parentFolderId,
+    currentWeekCode: '2026-W50',
     members,
     tasks,
     submissions: [],
     sharedItems,
-    sessions: new Map(), // sessionToken -> { memberId, mode: 'simulated' | 'google', googleToken? }
+    taskComments,
+    sessions: new Map(),
     driveTokens: new Map([
       ['sim_drive_token_caner', members[0].id],
       ['sim_drive_token_uye2', members[1].id],
       ['sim_drive_token_kaptan', members[2].id],
     ]),
     simulatedFolders,
-    simulatedFiles: new Map(), // fileId -> { id, name, mimeType, parents, size, trashed, contentBuffer }
+    simulatedFiles: new Map(),
     faultInjection: {
       dropAfterCreateOnce: false,
     },
@@ -310,7 +379,7 @@ async function readBodyBuffer(req, maxBytes = 15 * 1024 * 1024) {
 }
 
 async function readJsonBody(req) {
-  const buf = await readBodyBuffer(req, 64 * 1024);
+  const buf = await readBodyBuffer(req, 128 * 1024);
   if (!buf.length) return {};
   return JSON.parse(buf.toString('utf8'));
 }
@@ -322,9 +391,9 @@ export async function createLocalPortalServer(options = {}) {
   const db = createSeedState(sandboxConfig);
 
   const personaCatalog = [
-    { key: 'caner', memberId: db.members[0].id, simToken: 'sim_drive_token_caner', label: 'Caner (Üye)', note: 'Aktif üye · Görevlerim ve teslim yükleme' },
-    { key: 'uye2', memberId: db.members[1].id, simToken: 'sim_drive_token_uye2', label: 'Deniz (2. Üye)', note: 'Aktif üye · Kişisel görev/teslim yalıtımı' },
-    { key: 'kaptan', memberId: db.members[2].id, simToken: 'sim_drive_token_kaptan', label: 'Takım Kaptanı', note: 'Kaptan paneli · Görev atama, filtreleme, üye onayı' },
+    { key: 'caner', memberId: db.members[0].id, simToken: 'sim_drive_token_caner', label: 'Caner (Üye)', note: 'Aviyonik · Görevlerim ve teslim yükleme' },
+    { key: 'uye2', memberId: db.members[1].id, simToken: 'sim_drive_token_uye2', label: 'Deniz (2. Üye)', note: 'İtki · Kişisel görev/teslim yalıtımı' },
+    { key: 'kaptan', memberId: db.members[2].id, simToken: 'sim_drive_token_kaptan', label: 'Takım Kaptanı', note: 'Genel Bakış, görev atama, inceleme, üye onayı' },
     { key: 'onaysiz', memberId: db.members[3].id, simToken: '', label: 'Onaysız Hesap', note: 'Bekleyen hesap · Ortak ve özel alan erişim engeli' },
     { key: 'pasif', memberId: db.members[4].id, simToken: '', label: 'Pasif Hesap', note: 'Erişimi kaldırılmış hesap' },
   ];
@@ -383,7 +452,7 @@ export async function createLocalPortalServer(options = {}) {
     const { pathname } = reqUrl;
 
     try {
-      // 1. Çalışma zamanı genel yapılandırması (hiçbir gizli anahtar, e-posta veya klasör ID dönmez!)
+      // 1. Çalışma zamanı genel yapılandırması
       if (pathname === '/runtime-config.json' && req.method === 'GET') {
         sendJson(res, 200, {
           mode: 'local',
@@ -412,7 +481,7 @@ export async function createLocalPortalServer(options = {}) {
         return;
       }
 
-      // 3. Gerçek Google kişisel test hesabı oturumu (local/portal.local.json tanımlıysa)
+      // 3. Gerçek Google kişisel test hesabı oturumu
       if (pathname === '/api/auth/google-sandbox-signin' && req.method === 'POST') {
         if (!sandboxConfig) {
           sendJson(res, 400, { error: 'Yerel Google test yapılandırması bulunamadı.' });
@@ -466,7 +535,7 @@ export async function createLocalPortalServer(options = {}) {
         return;
       }
 
-      // 4. Oturum bağlamı (Onaysız veya pasif hesaba hiçbir özel ayar/klasör ID dönülmez!)
+      // 4. Oturum bağlamı
       if (pathname === '/api/context' && req.method === 'GET') {
         const auth = resolvePortalSession(req);
         if (!auth) {
@@ -491,14 +560,14 @@ export async function createLocalPortalServer(options = {}) {
               projectNumber: sandboxConfig.projectNumber,
               pickerKey: sandboxConfig.pickerKey,
               sandboxParentId: sandboxConfig.sandboxParentId || null,
-              currentWeekCode: '2026-W50',
+              currentWeekCode: db.currentWeekCode,
             }
           : {
               clientId: '',
               projectNumber: '',
               pickerKey: '',
               sandboxParentId: db.parentFolderId,
-              currentWeekCode: '2026-W50',
+              currentWeekCode: db.currentWeekCode,
               localDriveOrigin: `http://${hostHeader}/local-drive`,
               simulatedDriveToken: session.simDriveToken || '',
             };
@@ -521,7 +590,22 @@ export async function createLocalPortalServer(options = {}) {
         return;
       }
 
-      // 5. Görevler (Üye yalnızca kendi görevlerini görür; Kaptan tümünü görür ve yönetir)
+      // Aktif hafta güncelleme (yalnız kaptan)
+      if (pathname === '/api/portal-settings/week' && req.method === 'PATCH') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const { weekCode } = await readJsonBody(req);
+        const clean = String(weekCode || '').trim();
+        if (clean.length < 4 || clean.length > 24) {
+          sendJson(res, 400, { error: 'Geçerli bir hafta kodu gir (ör. 2026-W50).' });
+          return;
+        }
+        db.currentWeekCode = clean;
+        sendJson(res, 200, { currentWeekCode: clean });
+        return;
+      }
+
+      // 5. Görevler
       if (pathname === '/api/tasks' && req.method === 'GET') {
         const auth = requireActiveMember(req, res);
         if (!auth) return;
@@ -547,18 +631,58 @@ export async function createLocalPortalServer(options = {}) {
         }
         const newTask = {
           id: crypto.randomUUID(),
-          week_code: (body.weekCode || '2026-W50').trim(),
+          week_code: (body.weekCode || db.currentWeekCode).trim(),
           week_label: (body.weekLabel || 'Bu hafta · 7–13 Aralık').trim(),
           assignee_id: assignee.id,
           title: body.title.trim(),
+          description: (body.description || '').trim(),
           expected_output: body.expectedOutput.trim(),
           due_date: body.dueDate,
+          priority: ['low', 'normal', 'high'].includes(body.priority) ? body.priority : 'normal',
+          subteam_tag: body.subteamTag?.trim() || assignee.subteam || null,
           resource_links: Array.isArray(body.resourceLinks) ? body.resourceLinks : [],
           published: body.published !== false,
           updated_at: new Date().toISOString(),
         };
         db.tasks.unshift(newTask);
         sendJson(res, 201, { task: newTask });
+        return;
+      }
+
+      if (pathname === '/api/tasks/bulk' && req.method === 'POST') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const body = await readJsonBody(req);
+        const inputs = Array.isArray(body.tasks) ? body.tasks : [];
+        if (!inputs.length) {
+          sendJson(res, 400, { error: 'En az bir üye seçilmelidir.' });
+          return;
+        }
+        const created = [];
+        for (const item of inputs) {
+          const assignee = db.members.find((m) => m.id === item.assigneeId && m.status === 'active');
+          if (!assignee || !item.title?.trim() || !item.expectedOutput?.trim() || !item.dueDate) {
+            sendJson(res, 400, { error: 'Toplu görev alanları eksik veya üye aktif değil.' });
+            return;
+          }
+          created.push({
+            id: crypto.randomUUID(),
+            week_code: (item.weekCode || db.currentWeekCode).trim(),
+            week_label: (item.weekLabel || 'Bu hafta · 7–13 Aralık').trim(),
+            assignee_id: assignee.id,
+            title: item.title.trim(),
+            description: (item.description || '').trim(),
+            expected_output: item.expectedOutput.trim(),
+            due_date: item.dueDate,
+            priority: ['low', 'normal', 'high'].includes(item.priority) ? item.priority : 'normal',
+            subteam_tag: item.subteamTag?.trim() || assignee.subteam || null,
+            resource_links: Array.isArray(item.resourceLinks) ? item.resourceLinks : [],
+            published: item.published !== false,
+            updated_at: new Date().toISOString(),
+          });
+        }
+        db.tasks.unshift(...created);
+        sendJson(res, 201, { tasks: created });
         return;
       }
 
@@ -576,11 +700,31 @@ export async function createLocalPortalServer(options = {}) {
         if (body.weekLabel) existing.week_label = body.weekLabel.trim();
         if (body.assigneeId) existing.assignee_id = body.assigneeId;
         if (body.title) existing.title = body.title.trim();
+        if (body.description !== undefined) existing.description = String(body.description).trim();
         if (body.expectedOutput) existing.expected_output = body.expectedOutput.trim();
         if (body.dueDate) existing.due_date = body.dueDate;
+        if (['low', 'normal', 'high'].includes(body.priority)) existing.priority = body.priority;
+        if (body.subteamTag !== undefined) existing.subteam_tag = body.subteamTag?.trim() || null;
+        if (body.published !== undefined) existing.published = Boolean(body.published);
         if (Array.isArray(body.resourceLinks)) existing.resource_links = body.resourceLinks;
         existing.updated_at = new Date().toISOString();
         sendJson(res, 200, { task: existing });
+        return;
+      }
+
+      if (pathname.startsWith('/api/tasks/') && req.method === 'DELETE') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const taskId = decodeURIComponent(pathname.slice('/api/tasks/'.length));
+        const idx = db.tasks.findIndex((t) => t.id === taskId);
+        if (idx < 0) {
+          sendJson(res, 404, { error: 'Görev bulunamadı.' });
+          return;
+        }
+        db.tasks.splice(idx, 1);
+        db.submissions = db.submissions.filter((s) => s.task_id !== taskId);
+        db.taskComments = db.taskComments.filter((c) => c.task_id !== taskId);
+        sendJson(res, 204, null);
         return;
       }
 
@@ -598,7 +742,7 @@ export async function createLocalPortalServer(options = {}) {
         return;
       }
 
-      // 7. Teslimler (Üye yalnızca kendi teslimlerini görür; Kaptan tümünü görür)
+      // 7. Teslimler ve Kaptan İncelemesi
       if (pathname === '/api/submissions' && req.method === 'GET') {
         const auth = requireActiveMember(req, res);
         if (!auth) return;
@@ -622,6 +766,7 @@ export async function createLocalPortalServer(options = {}) {
           mimeType,
           fileSizeBytes,
           driveAccessToken,
+          memberNote,
         } = body;
 
         if (!auth.member.drive_folder_id || driveFolderId !== auth.member.drive_folder_id) {
@@ -635,7 +780,6 @@ export async function createLocalPortalServer(options = {}) {
           return;
         }
 
-        // Sunucu tarafında Drive dosyasının gerçekten doğru klasörde ve geçerli boyutta olduğunu doğrula
         let verifiedName = fileName;
         let verifiedMime = mimeType || 'application/octet-stream';
         let verifiedSize = Number(fileSizeBytes || 0);
@@ -690,7 +834,7 @@ export async function createLocalPortalServer(options = {}) {
           webUrl = `http://${hostHeader}/local-drive/view/${encodeURIComponent(simFile.id)}`;
         }
 
-        // Tekilleştirerek (idempotent) kaydet — yeniden deneme çift kayıt üretmez!
+        const cleanNote = String(memberNote || '').trim().slice(0, 500);
         const existingIdx = db.submissions.findIndex(
           (s) => s.task_id === task.id && s.member_id === auth.member.id,
         );
@@ -709,6 +853,11 @@ export async function createLocalPortalServer(options = {}) {
             mime_type: verifiedMime,
             file_size_bytes: verifiedSize,
             drive_web_url: webUrl,
+            member_note: isSameRetry ? (cleanNote || prev.member_note || '') : cleanNote,
+            review_status: isSameRetry ? prev.review_status : 'submitted',
+            review_note: isSameRetry ? prev.review_note : '',
+            reviewed_at: isSameRetry ? prev.reviewed_at : null,
+            reviewed_by: isSameRetry ? prev.reviewed_by : null,
             submitted_at: isSameRetry ? prev.submitted_at : nowIso,
             updated_at: nowIso,
           };
@@ -728,11 +877,105 @@ export async function createLocalPortalServer(options = {}) {
           mime_type: verifiedMime,
           file_size_bytes: verifiedSize,
           drive_web_url: webUrl,
+          member_note: cleanNote,
+          review_status: 'submitted',
+          review_note: '',
+          reviewed_at: null,
+          reviewed_by: null,
           submitted_at: nowIso,
           updated_at: nowIso,
         };
         db.submissions.unshift(created);
         sendJson(res, 201, { submission: created });
+        return;
+      }
+
+      if (pathname.startsWith('/api/submissions/') && pathname.endsWith('/review') && req.method === 'POST') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const subId = decodeURIComponent(
+          pathname.slice('/api/submissions/'.length, -'/review'.length),
+        );
+        const existing = db.submissions.find((s) => s.id === subId);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Teslim kaydı bulunamadı.' });
+          return;
+        }
+        const { reviewStatus, reviewNote } = await readJsonBody(req);
+        if (!['submitted', 'approved', 'revision_requested'].includes(reviewStatus)) {
+          sendJson(res, 400, { error: 'Geçersiz inceleme durumu.' });
+          return;
+        }
+        existing.review_status = reviewStatus;
+        existing.review_note = String(reviewNote || '').trim().slice(0, 500);
+        existing.reviewed_at = reviewStatus === 'submitted' ? null : new Date().toISOString();
+        existing.reviewed_by = reviewStatus === 'submitted' ? null : auth.member.id;
+        existing.updated_at = new Date().toISOString();
+        sendJson(res, 200, { submission: existing });
+        return;
+      }
+
+      // 7b. Görev İçi Yorumlar (Soru-Cevap)
+      if (pathname === '/api/task-comments' && req.method === 'GET') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const visible = auth.member.role === 'captain'
+          ? db.taskComments
+          : db.taskComments.filter((c) =>
+              db.tasks.some((t) => t.id === c.task_id && t.published && t.assignee_id === auth.member.id),
+            );
+        sendJson(res, 200, { comments: visible });
+        return;
+      }
+
+      if (pathname === '/api/task-comments' && req.method === 'POST') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const { taskId, body } = await readJsonBody(req);
+        const cleanBody = String(body || '').trim().slice(0, 1000);
+        if (!taskId || !cleanBody) {
+          sendJson(res, 400, { error: 'Yorum metni boş olamaz.' });
+          return;
+        }
+        const task = db.tasks.find((t) => t.id === taskId);
+        if (!task) {
+          sendJson(res, 404, { error: 'Görev bulunamadı.' });
+          return;
+        }
+        if (auth.member.role !== 'captain' && (!task.published || task.assignee_id !== auth.member.id)) {
+          sendJson(res, 403, { error: 'Bu göreve yorum ekleme yetkin yok.' });
+          return;
+        }
+        const comment = {
+          id: crypto.randomUUID(),
+          task_id: task.id,
+          author_id: auth.member.id,
+          author_name: auth.member.display_name,
+          author_role: auth.member.role,
+          body: cleanBody,
+          created_at: new Date().toISOString(),
+        };
+        db.taskComments.push(comment);
+        sendJson(res, 201, { comment });
+        return;
+      }
+
+      if (pathname.startsWith('/api/task-comments/') && req.method === 'DELETE') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const commentId = decodeURIComponent(pathname.slice('/api/task-comments/'.length));
+        const idx = db.taskComments.findIndex((c) => c.id === commentId);
+        if (idx < 0) {
+          sendJson(res, 404, { error: 'Yorum bulunamadı.' });
+          return;
+        }
+        const comment = db.taskComments[idx];
+        if (auth.member.role !== 'captain' && comment.author_id !== auth.member.id) {
+          sendJson(res, 403, { error: 'Yalnızca kendi yorumunu silebilirsin.' });
+          return;
+        }
+        db.taskComments.splice(idx, 1);
+        sendJson(res, 204, null);
         return;
       }
 
@@ -759,6 +1002,9 @@ export async function createLocalPortalServer(options = {}) {
           title: body.title.trim(),
           summary: (body.summary || '').trim(),
           event_label: (body.eventLabel || '').trim(),
+          event_date: body.eventDate?.trim() || null,
+          subteam_scope: (body.subteamScope || 'Tüm Takım').trim(),
+          decisions: Array.isArray(body.decisions) ? body.decisions : [],
           external_url: (body.externalUrl || '').trim(),
           pinned: Boolean(body.pinned),
           created_at: new Date().toISOString(),
@@ -768,7 +1014,64 @@ export async function createLocalPortalServer(options = {}) {
         return;
       }
 
-      // 9. Kaptan Üye Yönetimi (Onaylama, Drive klasör eşleme, erişim kaldırma)
+      if (pathname.startsWith('/api/shared-items/') && req.method === 'PATCH') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const itemId = decodeURIComponent(pathname.slice('/api/shared-items/'.length));
+        const existing = db.sharedItems.find((item) => item.id === itemId);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Kayıt bulunamadı.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (body.category) existing.category = body.category;
+        if (body.title) existing.title = body.title.trim();
+        if (body.summary !== undefined) existing.summary = String(body.summary).trim();
+        if (body.eventLabel !== undefined) existing.event_label = String(body.eventLabel).trim();
+        if (body.eventDate !== undefined) existing.event_date = body.eventDate?.trim() || null;
+        if (body.subteamScope !== undefined) existing.subteam_scope = (body.subteamScope || 'Tüm Takım').trim();
+        if (Array.isArray(body.decisions)) existing.decisions = body.decisions;
+        if (body.externalUrl !== undefined) existing.external_url = String(body.externalUrl).trim();
+        if (body.pinned !== undefined) existing.pinned = Boolean(body.pinned);
+        sendJson(res, 200, { sharedItem: existing });
+        return;
+      }
+
+      if (pathname.startsWith('/api/shared-items/') && req.method === 'DELETE') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const itemId = decodeURIComponent(pathname.slice('/api/shared-items/'.length));
+        const idx = db.sharedItems.findIndex((item) => item.id === itemId);
+        if (idx < 0) {
+          sendJson(res, 404, { error: 'Kayıt bulunamadı.' });
+          return;
+        }
+        db.sharedItems.splice(idx, 1);
+        sendJson(res, 204, null);
+        return;
+      }
+
+      // 8b. Takım Rehberi (Aktif üyelere yalnız ad, alt ekip ve rol; e-posta/Drive ID asla dönülmez!)
+      if (pathname === '/api/team-directory' && req.method === 'GET') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const directory = db.members
+          .filter((m) => m.status === 'active')
+          .map((m) => ({
+            id: m.id,
+            displayName: m.display_name,
+            subteam: m.subteam,
+            role: m.role,
+          }))
+          .sort((a, b) => {
+            if (a.role !== b.role) return a.role === 'captain' ? -1 : 1;
+            return a.subteam.localeCompare(b.subteam, 'tr') || a.displayName.localeCompare(b.displayName, 'tr');
+          });
+        sendJson(res, 200, { directory });
+        return;
+      }
+
+      // 9. Kaptan Üye Yönetimi
       if (pathname === '/api/members' && req.method === 'GET') {
         const auth = requireActiveCaptain(req, res);
         if (!auth) return;
@@ -829,6 +1132,7 @@ export async function createLocalPortalServer(options = {}) {
         if (body.displayName) existing.display_name = body.displayName.trim();
         if (body.email) existing.email = body.email.trim().toLowerCase();
         if (body.subteam) existing.subteam = body.subteam.trim();
+        if (body.role === 'captain' || body.role === 'member') existing.role = body.role;
         if (body.status) existing.status = body.status;
         if (body.driveFolderId !== undefined) {
           existing.drive_folder_id = body.driveFolderId?.trim() || null;
@@ -852,9 +1156,8 @@ export async function createLocalPortalServer(options = {}) {
         return;
       }
 
-      // 10. Bellek içi Google Drive v3 protokol simülatörü (sentetik profiller için birebir izin kontrolü)
+      // 10. Bellek içi Google Drive v3 protokol simülatörü
       if (pathname.startsWith('/local-drive/')) {
-        // Dosya önizleme bağlantısı (oturum çerezi veya Bearer üzerinden yetki sınar)
         if (pathname.startsWith('/local-drive/view/') && req.method === 'GET') {
           const fileId = decodeURIComponent(pathname.slice('/local-drive/view/'.length));
           const auth = resolvePortalSession(req);
@@ -1012,7 +1315,6 @@ export async function createLocalPortalServer(options = {}) {
   return { server, db };
 }
 
-// Doğrudan çalıştırıldığında http://localhost:4173 üzerinde dinle
 const isDirectRun =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
@@ -1032,4 +1334,4 @@ if (isDirectRun) {
   server.listen(port, '127.0.0.1', () => {
     console.log(`CORE Roket 2027 Portal (yerel doğrulama): http://localhost:${port}`);
   });
-          }
+}
