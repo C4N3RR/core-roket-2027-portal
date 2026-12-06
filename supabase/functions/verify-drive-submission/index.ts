@@ -36,10 +36,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json();
-    const { taskId, clientUploadKey, driveFileId, driveAccessToken } = body ?? {};
+    const { taskId, clientUploadKey, driveFileId, driveAccessToken, memberNote } = body ?? {};
     if (!taskId || !clientUploadKey || !driveFileId || !driveAccessToken) {
       return Response.json({ error: "Teslim doğrulama alanları eksik." }, { status: 400, headers: corsHeaders });
     }
+    const cleanMemberNote = typeof memberNote === "string" ? memberNote.trim().slice(0, 500) : "";
 
     const assignedFolderId: string = ctx.member.driveFolderId;
 
@@ -89,6 +90,7 @@ Deno.serve(async (req: Request) => {
       p_file_name: driveFile.name,
       p_mime_type: driveFile.mimeType || "application/octet-stream",
       p_file_size_bytes: fileSize,
+      p_member_note: cleanMemberNote,
     });
 
     if (saveErr) {
