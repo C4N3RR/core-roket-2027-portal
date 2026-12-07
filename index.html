@@ -71,6 +71,17 @@
 
           <div class="topbar-controls">
             <button
+              id="command-palette-btn"
+              type="button"
+              class="secondary-btn compact-btn palette-trigger"
+              hidden
+              aria-label="Hızlı arama ve komut paleti"
+            >
+              <span id="command-icon" class="btn-icon-slot" aria-hidden="true"></span>
+              <span class="hide-on-xs">Ara / Komut</span>
+              <kbd class="kbd-hint hide-on-xs">Ctrl+K</kbd>
+            </button>
+            <button
               id="theme-toggle"
               type="button"
               class="ghost-btn icon-text-btn"
@@ -91,10 +102,16 @@
       <main id="main-content" class="main-area">
         <div id="global-banner" class="banner" role="status" aria-live="polite" hidden></div>
 
-        <!-- Yükleniyor -->
-        <section id="loading-view" class="card loading-card" aria-busy="true">
-          <div class="loading-pulse" aria-hidden="true"></div>
-          <p class="muted-copy">Oturum ve çalışma alanı hazırlanıyor…</p>
+        <!-- İskelet Yükleniyor -->
+        <section id="loading-view" class="skeleton-stack" aria-busy="true">
+          <div class="card skeleton-card">
+            <div class="skeleton-line skeleton-title"></div>
+            <div class="skeleton-line skeleton-short"></div>
+          </div>
+          <div class="card skeleton-card">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line skeleton-short"></div>
+          </div>
         </section>
 
         <!-- Giriş Ekranı -->
@@ -274,7 +291,9 @@
             </label>
           </div>
 
-          <div class="card table-card">
+          <div id="submissions-view-modes" class="filter-pills" role="toolbar" aria-label="Teslim görünüm biçimi"></div>
+
+          <div id="submissions-table-wrap" class="card table-card">
             <table class="portal-table" aria-describedby="submissions-summary">
               <thead>
                 <tr>
@@ -288,7 +307,17 @@
               <tbody id="captain-submissions-tbody"></tbody>
             </table>
           </div>
+          <div id="submissions-alt-view" hidden></div>
         </section>
+
+        <!-- Gelen Kutusu -->
+        <section id="inbox-view" class="portal-section" aria-label="Gelen Kutusu" hidden></section>
+
+        <!-- TEKNOFEST Yarışma Kapıları (ÖTR / KTR / AHR / Saha) -->
+        <section id="gates-view" class="portal-section" aria-label="Yarışma Kapıları" hidden></section>
+
+        <!-- Mühendislik Merkezi (BOM / Test / Risk / Oryantasyon) -->
+        <section id="engineering-view" class="portal-section" aria-label="Mühendislik Merkezi" hidden></section>
 
         <!-- Kaptan: Görev Yönetimi -->
         <section id="captain-tasks-view" class="portal-section" aria-labelledby="captain-tasks-heading" hidden>
@@ -370,6 +399,23 @@
         <button id="modal-close-btn" type="button" class="ghost-btn icon-only-btn" aria-label="Pencereyi kapat">✕</button>
       </div>
       <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Sağ İnceleme Çekmecesi (Slide-Over Inspector) -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden>
+    <aside id="inspector-drawer" class="inspector-drawer card" role="dialog" aria-modal="true" aria-label="Görev ve Teslim İnceleme"></aside>
+  </div>
+
+  <!-- Evrensel Komut Paleti (Ctrl+K) -->
+  <div id="palette-backdrop" class="modal-backdrop" hidden>
+    <div id="palette-dialog" class="palette-dialog card" role="dialog" aria-modal="true" aria-label="Hızlı arama ve komut paleti">
+      <div class="palette-input-row">
+        <span class="search-icon-slot" aria-hidden="true"></span>
+        <input id="palette-input" type="search" placeholder="Görev, üye, parça, kapı veya eylem ara…" aria-label="Komut paleti araması">
+        <button id="palette-close-btn" type="button" class="ghost-btn compact-btn">Esc</button>
+      </div>
+      <div id="palette-results" class="palette-list"></div>
     </div>
   </div>
 
