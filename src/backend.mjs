@@ -8,6 +8,7 @@ const LOCAL_SESSION_KEY = 'core_roket_2027_local_session';
 function mapTaskFromDb(row) {
   return {
     id: row.id,
+    taskCode: row.task_code ?? row.taskCode ?? '',
     weekCode: row.week_code ?? row.weekCode,
     weekLabel: row.week_label ?? row.weekLabel,
     assigneeId: row.assignee_id ?? row.assigneeId,
@@ -17,6 +18,7 @@ function mapTaskFromDb(row) {
     dueDate: row.due_date ?? row.dueDate,
     priority: row.priority ?? 'normal',
     subteamTag: row.subteam_tag ?? row.subteamTag ?? '',
+    checklist: Array.isArray(row.checklist) ? row.checklist : [],
     resourceLinks: Array.isArray(row.resource_links ?? row.resourceLinks)
       ? (row.resource_links ?? row.resourceLinks)
       : [],
@@ -40,10 +42,32 @@ function mapSubmissionFromDb(row) {
     memberNote: row.member_note ?? row.memberNote ?? '',
     reviewStatus: row.review_status ?? row.reviewStatus ?? 'submitted',
     reviewNote: row.review_note ?? row.reviewNote ?? '',
+    versionNumber: Number(row.version_number ?? row.versionNumber ?? 1),
+    checklistResults: Array.isArray(row.checklist_results ?? row.checklistResults)
+      ? (row.checklist_results ?? row.checklistResults)
+      : [],
     reviewedAt: row.reviewed_at ?? row.reviewedAt ?? null,
     reviewedBy: row.reviewed_by ?? row.reviewedBy ?? null,
     submittedAt: row.submitted_at ?? row.submittedAt,
     updatedAt: row.updated_at ?? row.updatedAt ?? null,
+  };
+}
+
+function mapSubmissionVersionFromDb(row) {
+  return {
+    id: row.id,
+    submissionId: row.submission_id ?? row.submissionId,
+    taskId: row.task_id ?? row.taskId,
+    memberId: row.member_id ?? row.memberId,
+    versionNumber: Number(row.version_number ?? row.versionNumber ?? 1),
+    driveFileId: row.drive_file_id ?? row.driveFileId,
+    fileName: row.file_name ?? row.fileName,
+    fileSizeBytes: Number(row.file_size_bytes ?? row.fileSizeBytes ?? 0),
+    driveWebUrl: row.drive_web_url ?? row.driveWebUrl,
+    memberNote: row.member_note ?? row.memberNote ?? '',
+    reviewStatus: row.review_status ?? row.reviewStatus ?? 'submitted',
+    reviewNote: row.review_note ?? row.reviewNote ?? '',
+    submittedAt: row.submitted_at ?? row.submittedAt,
   };
 }
 
@@ -90,8 +114,81 @@ function mapCommentFromDb(row) {
   };
 }
 
+function mapInboxEventFromDb(row) {
+  return {
+    id: row.id,
+    recipientId: row.recipient_id ?? row.recipientId,
+    actorName: row.actor_name ?? row.actorName ?? 'Portal',
+    eventType: row.event_type ?? row.eventType ?? 'info',
+    title: row.title,
+    body: row.body ?? '',
+    targetTab: row.target_tab ?? row.targetTab ?? 'my-tasks',
+    targetId: row.target_id ?? row.targetId ?? '',
+    isRead: Boolean(row.is_read ?? row.isRead),
+    createdAt: row.created_at ?? row.createdAt,
+  };
+}
+
+function mapGateItemFromDb(row) {
+  return {
+    id: row.id,
+    gateCode: row.gate_code ?? row.gateCode,
+    title: row.title,
+    subteam: row.subteam ?? 'Genel',
+    status: row.status ?? 'not_started',
+    evidenceUrl: row.evidence_url ?? row.evidenceUrl ?? '',
+    notes: row.notes ?? '',
+    sortOrder: Number(row.sort_order ?? row.sortOrder ?? 0),
+    updatedAt: row.updated_at ?? row.updatedAt ?? null,
+  };
+}
+
+function mapBomItemFromDb(row) {
+  return {
+    id: row.id,
+    subsystem: row.subsystem ?? 'Genel',
+    partName: row.part_name ?? row.partName,
+    partType: row.part_type ?? row.partType ?? 'cots',
+    quantity: Number(row.quantity ?? 1),
+    unitMassG: Number(row.unit_mass_g ?? row.unitMassG ?? 0),
+    unitCostTry: Number(row.unit_cost_try ?? row.unitCostTry ?? 0),
+    procurementStatus: row.procurement_status ?? row.procurementStatus ?? 'planned',
+    revision: row.revision ?? 'Rev A',
+    supplierUrl: row.supplier_url ?? row.supplierUrl ?? '',
+    notes: row.notes ?? '',
+    updatedAt: row.updated_at ?? row.updatedAt ?? null,
+  };
+}
+
+function mapTestLogFromDb(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    subsystem: row.subsystem ?? 'Genel',
+    testDate: row.test_date ?? row.testDate,
+    result: row.result ?? 'planned',
+    summary: row.summary ?? '',
+    evidenceUrl: row.evidence_url ?? row.evidenceUrl ?? '',
+    createdAt: row.created_at ?? row.createdAt ?? null,
+  };
+}
+
+function mapRiskItemFromDb(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    subsystem: row.subsystem ?? 'Genel',
+    likelihood: Number(row.likelihood ?? 2),
+    impact: Number(row.impact ?? 3),
+    mitigation: row.mitigation ?? '',
+    status: row.status ?? 'open',
+    updatedAt: row.updated_at ?? row.updatedAt ?? null,
+  };
+}
+
 function toTaskDbPayload(taskInput) {
   return {
+    task_code: taskInput.taskCode?.trim() || null,
     week_code: taskInput.weekCode,
     week_label: taskInput.weekLabel,
     assignee_id: taskInput.assigneeId,
@@ -101,6 +198,7 @@ function toTaskDbPayload(taskInput) {
     due_date: taskInput.dueDate,
     priority: taskInput.priority || 'normal',
     subteam_tag: taskInput.subteamTag?.trim() || null,
+    checklist: Array.isArray(taskInput.checklist) ? taskInput.checklist : [],
     resource_links: taskInput.resourceLinks ?? [],
     published: taskInput.published !== false,
     updated_at: new Date().toISOString(),
@@ -292,20 +390,49 @@ class SupabasePortalBackend {
     const requests = [
       this.#rest('/rest/v1/tasks?select=*&order=due_date.asc,created_at.desc'),
       this.#rest('/rest/v1/submissions?select=*&order=submitted_at.desc'),
+      this.#rest('/rest/v1/submission_versions?select=*&order=version_number.desc'),
       this.#rest('/rest/v1/shared_items?select=*&order=pinned.desc,created_at.desc'),
       this.#rest('/rest/v1/task_comments?select=*&order=created_at.asc'),
       this.#rest('/rest/v1/rpc/get_team_directory', { method: 'POST', body: '{}' }),
+      this.#rest('/rest/v1/inbox_events?select=*&order=created_at.desc&limit=80'),
+      this.#rest('/rest/v1/gate_checklists?select=*&order=sort_order.asc,title.asc'),
+      this.#rest('/rest/v1/bom_items?select=*&order=subsystem.asc,part_name.asc'),
+      this.#rest('/rest/v1/test_logs?select=*&order=test_date.desc'),
+      this.#rest('/rest/v1/risk_items?select=*&order=updated_at.desc'),
+      this.#rest('/rest/v1/onboarding_progress?select=step_key,completed_at'),
     ];
     if (role === 'captain') {
       requests.push(this.#rest('/rest/v1/members?select=*&order=display_name.asc'));
     }
-    const [tasks, submissions, sharedItems, taskComments, teamDirectory, members = []] = await Promise.all(requests);
+    const [
+      tasks,
+      submissions,
+      submissionVersions,
+      sharedItems,
+      taskComments,
+      teamDirectory,
+      inboxEvents,
+      gateChecklists,
+      bomItems,
+      testLogs,
+      riskItems,
+      onboardingRows,
+      members = [],
+    ] = await Promise.all(requests);
+
     return {
       tasks: (tasks ?? []).map(mapTaskFromDb),
       submissions: (submissions ?? []).map(mapSubmissionFromDb),
+      submissionVersions: (submissionVersions ?? []).map(mapSubmissionVersionFromDb),
       sharedItems: (sharedItems ?? []).map(mapSharedItemFromDb),
       taskComments: (taskComments ?? []).map(mapCommentFromDb),
       teamDirectory: Array.isArray(teamDirectory) ? teamDirectory : [],
+      inboxEvents: (inboxEvents ?? []).map(mapInboxEventFromDb),
+      gateChecklists: (gateChecklists ?? []).map(mapGateItemFromDb),
+      bomItems: (bomItems ?? []).map(mapBomItemFromDb),
+      testLogs: (testLogs ?? []).map(mapTestLogFromDb),
+      riskItems: (riskItems ?? []).map(mapRiskItemFromDb),
+      onboardingSteps: (onboardingRows ?? []).map((r) => r.step_key),
       members: (members ?? []).map(mapMemberFromDb),
     };
   }
@@ -359,13 +486,14 @@ class SupabasePortalBackend {
     return mapSubmissionFromDb(row);
   }
 
-  async reviewSubmission(submissionId, reviewStatus, reviewNote = '') {
-    const row = await this.#rest('/rest/v1/rpc/review_submission', {
+  async reviewSubmission(submissionId, reviewStatus, reviewNote = '', checklistResults = null) {
+    const row = await this.#rest('/rest/v1/rpc/review_submission_v2', {
       method: 'POST',
       body: JSON.stringify({
         p_submission_id: submissionId,
         p_review_status: reviewStatus,
         p_review_note: reviewNote,
+        p_checklist_results: checklistResults,
       }),
     });
     return mapSubmissionFromDb(row);
@@ -416,6 +544,193 @@ class SupabasePortalBackend {
     await this.#rest(`/rest/v1/task_comments?id=eq.${encodeURIComponent(commentId)}`, {
       method: 'DELETE',
     });
+  }
+
+  async pushInboxEvent({ recipientId, eventType, title, body = '', targetTab = 'my-tasks', targetId = '' }) {
+    if (!recipientId) return null;
+    try {
+      const row = await this.#rest('/rest/v1/rpc/push_inbox_event', {
+        method: 'POST',
+        body: JSON.stringify({
+          p_recipient_id: recipientId,
+          p_event_type: eventType,
+          p_title: title,
+          p_body: body,
+          p_target_tab: targetTab,
+          p_target_id: targetId || null,
+        }),
+      });
+      return row ? mapInboxEventFromDb(row) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async markInboxRead(eventId) {
+    await this.#rest('/rest/v1/rpc/mark_inbox_read', {
+      method: 'POST',
+      body: JSON.stringify({ p_event_id: eventId }),
+    });
+  }
+
+  async markAllInboxRead() {
+    await this.#rest('/rest/v1/rpc/mark_all_inbox_read', {
+      method: 'POST',
+      body: '{}',
+    });
+  }
+
+  async rolloverIncompleteTasks({ fromWeek, toWeek, toWeekLabel, daysShift = 7 }) {
+    return this.#rest('/rest/v1/rpc/rollover_incomplete_tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_from_week: fromWeek,
+        p_to_week: toWeek,
+        p_to_week_label: toWeekLabel,
+        p_days_shift: daysShift,
+      }),
+    });
+  }
+
+  async saveGateItem(item) {
+    const payload = {
+      gate_code: item.gateCode,
+      title: item.title.trim(),
+      subteam: item.subteam || 'Genel',
+      status: item.status || 'not_started',
+      evidence_url: item.evidenceUrl?.trim() || null,
+      notes: (item.notes || '').trim(),
+      sort_order: Number(item.sortOrder ?? 0),
+      updated_at: new Date().toISOString(),
+    };
+    if (item.id) {
+      const rows = await this.#rest(`/rest/v1/gate_checklists?id=eq.${encodeURIComponent(item.id)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(payload),
+      });
+      return mapGateItemFromDb(rows[0]);
+    }
+    const rows = await this.#rest('/rest/v1/gate_checklists', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(payload),
+    });
+    return mapGateItemFromDb(rows[0]);
+  }
+
+  async deleteGateItem(id) {
+    await this.#rest(`/rest/v1/gate_checklists?id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async toggleOnboardingStep(memberId, stepKey, completed) {
+    if (completed) {
+      await this.#rest('/rest/v1/onboarding_progress', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates' },
+        body: JSON.stringify({ member_id: memberId, step_key: stepKey }),
+      });
+    } else {
+      await this.#rest(
+        `/rest/v1/onboarding_progress?member_id=eq.${encodeURIComponent(memberId)}&step_key=eq.${encodeURIComponent(stepKey)}`,
+        { method: 'DELETE' },
+      );
+    }
+  }
+
+  async saveBomItem(item) {
+    const payload = {
+      subsystem: item.subsystem || 'Genel',
+      part_name: item.partName.trim(),
+      part_type: item.partType || 'cots',
+      quantity: Math.max(1, Number(item.quantity || 1)),
+      unit_mass_g: Math.max(0, Number(item.unitMassG || 0)),
+      unit_cost_try: Math.max(0, Number(item.unitCostTry || 0)),
+      procurement_status: item.procurementStatus || 'planned',
+      revision: (item.revision || 'Rev A').trim(),
+      supplier_url: item.supplierUrl?.trim() || null,
+      notes: (item.notes || '').trim(),
+      updated_at: new Date().toISOString(),
+    };
+    if (item.id) {
+      const rows = await this.#rest(`/rest/v1/bom_items?id=eq.${encodeURIComponent(item.id)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(payload),
+      });
+      return mapBomItemFromDb(rows[0]);
+    }
+    const rows = await this.#rest('/rest/v1/bom_items', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(payload),
+    });
+    return mapBomItemFromDb(rows[0]);
+  }
+
+  async deleteBomItem(id) {
+    await this.#rest(`/rest/v1/bom_items?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async saveTestLog(item) {
+    const payload = {
+      title: item.title.trim(),
+      subsystem: item.subsystem || 'Genel',
+      test_date: item.testDate,
+      result: item.result || 'planned',
+      summary: (item.summary || '').trim(),
+      evidence_url: item.evidenceUrl?.trim() || null,
+    };
+    if (item.id) {
+      const rows = await this.#rest(`/rest/v1/test_logs?id=eq.${encodeURIComponent(item.id)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(payload),
+      });
+      return mapTestLogFromDb(rows[0]);
+    }
+    const rows = await this.#rest('/rest/v1/test_logs', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(payload),
+    });
+    return mapTestLogFromDb(rows[0]);
+  }
+
+  async deleteTestLog(id) {
+    await this.#rest(`/rest/v1/test_logs?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async saveRiskItem(item) {
+    const payload = {
+      title: item.title.trim(),
+      subsystem: item.subsystem || 'Genel',
+      likelihood: Math.min(5, Math.max(1, Number(item.likelihood || 2))),
+      impact: Math.min(5, Math.max(1, Number(item.impact || 3))),
+      mitigation: (item.mitigation || '').trim(),
+      status: item.status || 'open',
+      updated_at: new Date().toISOString(),
+    };
+    if (item.id) {
+      const rows = await this.#rest(`/rest/v1/risk_items?id=eq.${encodeURIComponent(item.id)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(payload),
+      });
+      return mapRiskItemFromDb(rows[0]);
+    }
+    const rows = await this.#rest('/rest/v1/risk_items', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(payload),
+    });
+    return mapRiskItemFromDb(rows[0]);
+  }
+
+  async deleteRiskItem(id) {
+    await this.#rest(`/rest/v1/risk_items?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 
   async saveMember(memberInput) {
@@ -577,20 +892,49 @@ class LocalApiPortalBackend {
     const requests = [
       this.#api('/api/tasks'),
       this.#api('/api/submissions'),
+      this.#api('/api/submission-versions'),
       this.#api('/api/shared-items'),
       this.#api('/api/task-comments'),
       this.#api('/api/team-directory'),
+      this.#api('/api/inbox'),
+      this.#api('/api/gates'),
+      this.#api('/api/bom'),
+      this.#api('/api/tests'),
+      this.#api('/api/risks'),
+      this.#api('/api/onboarding'),
     ];
     if (role === 'captain') {
       requests.push(this.#api('/api/members'));
     }
-    const [tasksRes, subsRes, sharedRes, commentsRes, dirRes, membersRes] = await Promise.all(requests);
+    const [
+      tasksRes,
+      subsRes,
+      versionsRes,
+      sharedRes,
+      commentsRes,
+      dirRes,
+      inboxRes,
+      gatesRes,
+      bomRes,
+      testsRes,
+      risksRes,
+      onboardRes,
+      membersRes,
+    ] = await Promise.all(requests);
+
     return {
       tasks: (tasksRes.tasks ?? []).map(mapTaskFromDb),
       submissions: (subsRes.submissions ?? []).map(mapSubmissionFromDb),
+      submissionVersions: (versionsRes.versions ?? []).map(mapSubmissionVersionFromDb),
       sharedItems: (sharedRes.sharedItems ?? []).map(mapSharedItemFromDb),
       taskComments: (commentsRes.comments ?? []).map(mapCommentFromDb),
       teamDirectory: dirRes.directory ?? [],
+      inboxEvents: (inboxRes.events ?? []).map(mapInboxEventFromDb),
+      gateChecklists: (gatesRes.gates ?? []).map(mapGateItemFromDb),
+      bomItems: (bomRes.items ?? []).map(mapBomItemFromDb),
+      testLogs: (testsRes.tests ?? []).map(mapTestLogFromDb),
+      riskItems: (risksRes.risks ?? []).map(mapRiskItemFromDb),
+      onboardingSteps: onboardRes.steps ?? [],
       members: (membersRes?.members ?? []).map(mapMemberFromDb),
     };
   }
@@ -610,10 +954,10 @@ class LocalApiPortalBackend {
     return mapSubmissionFromDb(res.submission);
   }
 
-  async reviewSubmission(submissionId, reviewStatus, reviewNote = '') {
+  async reviewSubmission(submissionId, reviewStatus, reviewNote = '', checklistResults = null) {
     const res = await this.#api(`/api/submissions/${encodeURIComponent(submissionId)}/review`, {
       method: 'POST',
-      body: JSON.stringify({ reviewStatus, reviewNote }),
+      body: JSON.stringify({ reviewStatus, reviewNote, checklistResults }),
     });
     return mapSubmissionFromDb(res.submission);
   }
@@ -655,6 +999,94 @@ class LocalApiPortalBackend {
     await this.#api(`/api/task-comments/${encodeURIComponent(commentId)}`, {
       method: 'DELETE',
     });
+  }
+
+  async pushInboxEvent(payload) {
+    try {
+      const res = await this.#api('/api/inbox', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      return res.event ? mapInboxEventFromDb(res.event) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async markInboxRead(eventId) {
+    await this.#api(`/api/inbox/${encodeURIComponent(eventId)}/read`, {
+      method: 'POST',
+      body: '{}',
+    });
+  }
+
+  async markAllInboxRead() {
+    await this.#api('/api/inbox/read-all', {
+      method: 'POST',
+      body: '{}',
+    });
+  }
+
+  async rolloverIncompleteTasks(payload) {
+    return this.#api('/api/tasks/rollover', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async saveGateItem(item) {
+    const res = await this.#api(
+      item.id ? `/api/gates/${encodeURIComponent(item.id)}` : '/api/gates',
+      { method: item.id ? 'PATCH' : 'POST', body: JSON.stringify(item) },
+    );
+    return mapGateItemFromDb(res.gate);
+  }
+
+  async deleteGateItem(id) {
+    await this.#api(`/api/gates/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async toggleOnboardingStep(_memberId, stepKey, completed) {
+    await this.#api('/api/onboarding', {
+      method: 'POST',
+      body: JSON.stringify({ stepKey, completed }),
+    });
+  }
+
+  async saveBomItem(item) {
+    const res = await this.#api(
+      item.id ? `/api/bom/${encodeURIComponent(item.id)}` : '/api/bom',
+      { method: item.id ? 'PATCH' : 'POST', body: JSON.stringify(item) },
+    );
+    return mapBomItemFromDb(res.item);
+  }
+
+  async deleteBomItem(id) {
+    await this.#api(`/api/bom/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async saveTestLog(item) {
+    const res = await this.#api(
+      item.id ? `/api/tests/${encodeURIComponent(item.id)}` : '/api/tests',
+      { method: item.id ? 'PATCH' : 'POST', body: JSON.stringify(item) },
+    );
+    return mapTestLogFromDb(res.test);
+  }
+
+  async deleteTestLog(id) {
+    await this.#api(`/api/tests/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async saveRiskItem(item) {
+    const res = await this.#api(
+      item.id ? `/api/risks/${encodeURIComponent(item.id)}` : '/api/risks',
+      { method: item.id ? 'PATCH' : 'POST', body: JSON.stringify(item) },
+    );
+    return mapRiskItemFromDb(res.risk);
+  }
+
+  async deleteRiskItem(id) {
+    await this.#api(`/api/risks/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 
   async saveMember(memberInput) {
