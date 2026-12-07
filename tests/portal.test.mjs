@@ -6,7 +6,15 @@ import {
   uploadTaskDeliverable,
   verifyAssignedFolder,
 } from '../src/drive.mjs';
-import { computeCountdown, computeTaskStatus, extractDriveFolderId } from '../src/ui-helpers.mjs';
+import {
+  buildMonthGrid,
+  computeCountdown,
+  computeRiskLevel,
+  computeTaskStatus,
+  extractDriveFolderId,
+  generateTaskCodePrefix,
+  groupMemberTasks,
+} from '../src/ui-helpers.mjs';
 
 async function startTestServer() {
   const { server, db } = await createLocalPortalServer({ sandboxConfig: null });
@@ -514,4 +522,136 @@ test('v2 takım özellikleri: teslim inceleme (revizyon/onay), görev yorumları
   );
   assert.equal(sharedPatch.status, 200);
   assert.equal(sharedPatch.data.sharedItem.title, 'Güncel Toplantı');
+});
+
+test('v3 mühendislik paketi: sürüm geçmişi v1->v2, gelen kutusu yalıtımı, rollover, kapılar, BOM/test/risk ve oryantasyon', async (t) => {
+  const env = await startTestServer();
+  t.after(() => env.close());
+
+  const canerSession = await signInPersona(env.baseUrl, 'caner');
+  const uye2Session = await signInPersona(env.baseUrl, 'uye2');
+  const captainSession = await signInPersona(env.baseUrl, 'kaptan');
+  const pendingSession = await signInPersona(env.baseUrl, 'onaysiz');
+
+  const canerCtx = (await apiJson(env.baseUrl, '/api/context', canerSession)).data;
+  const [canerTask] = (await apiJson(env.baseUrl, '/api/tasks', canerSession)).data.tasks;
+
+  // 1. Yardımcı fonksiyonlar
+  assert.equal(generateTaskCodePrefix('Aviyonik'), 'AVI');
+  assert.equal(computeRiskLevel(4, 4).tone, 'overdue');
+  assert.equal(computeRiskLevel(2, 2).tone, 'approved');
+  assert.ok(buildMonthGrid(2026, 11).length >= 28);
+  const grouped = groupMemberTasks([canerTask], () => null, '2026-W50');
+  assert.equal(grouped[0].id, 'urgent');
+
+  // 2. Sürüm geçmişi (v1 -> v2) ve checklistli inceleme
+  const f1 = new File(['v1'], 'rapor-v1.txt', { type: 'text/plain', lastModified: 1700001000000 });
+  const up1 = await uploadTaskDeliverable({
+    token: canerCtx.driveConfig.simulatedDriveToken,
+    memberId: canerCtx.member.id,
+    taskId: canerTask.id,
+    folderId: canerCtx.member.driveFolderId,
+    expectedParentId: canerCtx.driveConfig.sandboxParentId,
+    file: f1,
+    config: { driveOrigin: canerCtx.driveConfig.localDriveOrigin },
+  });
+  const s1 = await apiJson(env.baseUrl, '/api/submissions', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ ...up1, memberNote: 'v1 ilk taslak' }),
+  });
+  assert.equal(s1.status, 201);
+  assert.equal(s1.data.submission.version_number, 1);
+  clearUploadAttempt(up1.signature);
+
+  const f2 = new File(['v2 guncel'], 'rapor-v2.txt', { type: 'text/plain', lastModified: 1700002000000 });
+  const up2 = await uploadTaskDeliverable({
+    token: canerCtx.driveConfig.simulatedDriveToken,
+    memberId: canerCtx.member.id,
+    taskId: canerTask.id,
+    folderId: canerCtx.member.driveFolderId,
+    expectedParentId: canerCtx.driveConfig.sandboxParentId,
+    file: f2,
+    config: { driveOrigin: canerCtx.driveConfig.localDriveOrigin },
+  });
+  const s2 = await apiJson(env.baseUrl, '/api/submissions', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ ...up2, memberNote: 'v2 son hali' }),
+  });
+  assert.equal(s2.status, 200);
+  assert.equal(s2.data.submission.version_number, 2);
+  clearUploadAttempt(up2.signature);
+
+  const canerVersions = (await apiJson(env.baseUrl, '/api/submission-versions', canerSession)).data.versions;
+  assert.equal(canerVersions.length, 2);
+  // 2. üye Caner'in sürüm geçmişini göremez
+  assert.equal((await apiJson(env.baseUrl, '/api/submission-versions', uye2Session)).data.versions.length, 0);
+
+  const revCheckRes = await apiJson(
+    env.baseUrl,
+    `/api/submissions/${s2.data.submission.id}/review`,
+    captainSession,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        reviewStatus: 'approved',
+        reviewNote: 'Tüm kriterler tamam',
+        checklistResults: [{ id: 'chk_1', text: 'Link bütçesi', checked: true }],
+      }),
+    },
+  );
+  assert.equal(revCheckRes.status, 200);
+  assert.equal(revCheckRes.data.submission.checklist_results[0].checked, true);
+
+  // 3. Gelen kutusu yalıtımı (Caner görebilir, 2. üye Caner'in bildirimlerini göremez, onaysız 403 alır)
+  assert.equal((await apiJson(env.baseUrl, '/api/inbox', pendingSession)).status, 403);
+  const canerInbox = (await apiJson(env.baseUrl, '/api/inbox', canerSession)).data.events;
+  assert.ok(canerInbox.length >= 2);
+  assert.equal((await apiJson(env.baseUrl, '/api/inbox', uye2Session)).data.events.length, 0);
+  assert.equal((await apiJson(env.baseUrl, '/api/inbox/read-all', canerSession, { method: 'POST', body: '{}' })).status, 200);
+
+  // 4. Haftalık döngü devri (Rollover): Caner onaylı olduğu için taşınmaz, Deniz teslim etmediği için taşınır!
+  const rollForbidden = await apiJson(env.baseUrl, '/api/tasks/rollover', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ fromWeek: '2026-W50', toWeek: '2026-W51', toWeekLabel: 'Gelecek hafta', daysShift: 7 }),
+  });
+  assert.equal(rollForbidden.status, 403);
+
+  const rollRes = await apiJson(env.baseUrl, '/api/tasks/rollover', captainSession, {
+    method: 'POST',
+    body: JSON.stringify({ fromWeek: '2026-W50', toWeek: '2026-W51', toWeekLabel: 'Gelecek hafta · 14–20 Aralık', daysShift: 7 }),
+  });
+  assert.equal(rollRes.status, 200);
+  assert.equal(rollRes.data.movedCount, 1);
+
+  // 5. Kapılar, BOM, Testler, Riskler ve Oryantasyon (onaysız hesap erişemez; üye ekleyip güncelleyebilir; silme yalnız kaptana açık)
+  assert.equal((await apiJson(env.baseUrl, '/api/gates', pendingSession)).status, 403);
+  assert.equal((await apiJson(env.baseUrl, '/api/bom', pendingSession)).status, 403);
+
+  const bomCreate = await apiJson(env.baseUrl, '/api/bom', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ subsystem: 'Aviyonik', partName: 'GPS Anteni', quantity: 1, unitMassG: 32, unitCostTry: 650 }),
+  });
+  assert.equal(bomCreate.status, 201);
+  // Üye BOM silemez (403), kaptan silebilir (204)
+  assert.equal((await apiJson(env.baseUrl, `/api/bom/${bomCreate.data.item.id}`, canerSession, { method: 'DELETE' })).status, 403);
+  assert.equal((await apiJson(env.baseUrl, `/api/bom/${bomCreate.data.item.id}`, captainSession, { method: 'DELETE' })).status, 204);
+
+  const testCreate = await apiJson(env.baseUrl, '/api/tests', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Statik Yük Testi', subsystem: 'Yapısal', testDate: '2026-12-16', result: 'passed' }),
+  });
+  assert.equal(testCreate.status, 201);
+
+  const riskCreate = await apiJson(env.baseUrl, '/api/risks', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Batarya Soğuk Kaybı', subsystem: 'Aviyonik', likelihood: 3, impact: 4 }),
+  });
+  assert.equal(riskCreate.status, 201);
+
+  const onbPost = await apiJson(env.baseUrl, '/api/onboarding', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ stepKey: 'read_competition_spec', completed: true }),
+  });
+  assert.equal(onbPost.status, 200);
+  assert.ok(onbPost.data.steps.includes('read_competition_spec'));
 });
