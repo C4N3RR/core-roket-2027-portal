@@ -24,6 +24,8 @@ const STATIC_FILES = new Map([
   ['/src/drive.mjs', ['src/drive.mjs', 'text/javascript; charset=utf-8']],
   ['/src/ui-helpers.mjs', ['src/ui-helpers.mjs', 'text/javascript; charset=utf-8']],
   ['/src/icons.mjs', ['src/icons.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/views-drawer-palette.mjs', ['src/views-drawer-palette.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/views-engineering.mjs', ['src/views-engineering.mjs', 'text/javascript; charset=utf-8']],
 ]);
 
 async function loadOptionalSandboxConfig() {
@@ -146,6 +148,7 @@ function createSeedState(sandboxConfig) {
   const tasks = [
     {
       id: '22222222-2222-4222-8222-222222222201',
+      task_code: 'AVI-01',
       week_code: '2026-W50',
       week_label: 'Bu hafta · 7–13 Aralık',
       assignee_id: members[0].id,
@@ -155,6 +158,10 @@ function createSeedState(sandboxConfig) {
       due_date: '2026-12-11',
       priority: 'high',
       subteam_tag: 'Aviyonik',
+      checklist: [
+        { id: 'chk_1', text: '433 MHz ve 868 MHz link bütçesi karşılaştırması eklendi', checked: false },
+        { id: 'chk_2', text: 'Tek sayfa PDF / metin formatında özetlendi', checked: false },
+      ],
       resource_links: [
         { title: 'Özet Şablonu (Test)', url: 'https://example.com/core-2027-ozet-sablonu.pdf' },
       ],
@@ -163,6 +170,7 @@ function createSeedState(sandboxConfig) {
     },
     {
       id: '22222222-2222-4222-8222-222222222202',
+      task_code: 'ITK-02',
       week_code: '2026-W50',
       week_label: 'Bu hafta · 7–13 Aralık',
       assignee_id: members[1].id,
@@ -172,6 +180,7 @@ function createSeedState(sandboxConfig) {
       due_date: '2026-12-12',
       priority: 'normal',
       subteam_tag: 'İtki',
+      checklist: [],
       resource_links: [],
       published: true,
       updated_at: '2026-12-06T00:00:00Z',
@@ -181,6 +190,7 @@ function createSeedState(sandboxConfig) {
   if (sandboxConfig?.accountEmail && sandboxConfig?.folderId) {
     tasks.push({
       id: '22222222-2222-4222-8222-222222222299',
+      task_code: 'TST-99',
       week_code: '2026-W50',
       week_label: 'Bu hafta · 7–13 Aralık',
       assignee_id: '11111111-1111-4111-8111-111111111199',
@@ -190,6 +200,7 @@ function createSeedState(sandboxConfig) {
       due_date: '2026-12-11',
       priority: 'normal',
       subteam_tag: 'Test Ortamı',
+      checklist: [],
       resource_links: [],
       published: true,
       updated_at: '2026-12-06T00:00:00Z',
@@ -336,14 +347,76 @@ function createSeedState(sandboxConfig) {
     ],
   ]);
 
+  const gateChecklists = [
+    { id: 'e1111111-1111-4111-8111-111111111101', gate_code: 'otr', title: 'Genel sistem mimarisi, boy/çap ve motor seçimi', subteam: 'Yönetim', status: 'verified', evidence_url: '', notes: 'ÖTR taslak parametreleri belirlendi.', sort_order: 1 },
+    { id: 'e1111111-1111-4111-8111-111111111102', gate_code: 'otr', title: 'OpenRocket irtifa ve stabilite (1.5–2 cal) simülasyonu', subteam: 'Aerodinamik', status: 'in_progress', evidence_url: '', notes: 'Kanatçık geometrisi optimize ediliyor.', sort_order: 2 },
+    { id: 'e1111111-1111-4111-8111-111111111103', gate_code: 'otr', title: 'Çift kademeli kurtarma ve ayrılma senaryosu', subteam: 'Kurtarma', status: 'not_started', evidence_url: '', notes: '', sort_order: 3 },
+    { id: 'e1111111-1111-4111-8111-111111111104', gate_code: 'otr', title: 'Aviyonik blok diyagram ve link bütçesi özeti', subteam: 'Aviyonik', status: 'in_progress', evidence_url: '', notes: '', sort_order: 4 },
+    { id: 'e1111111-1111-4111-8111-111111111105', gate_code: 'ktr', title: 'ANSYS / SolidWorks mukavemet ve burkulma analizleri', subteam: 'Yapısal', status: 'not_started', evidence_url: '', notes: '', sort_order: 1 },
+    { id: 'e1111111-1111-4111-8111-111111111106', gate_code: 'ktr', title: 'Çift yedekli uçuş bilgisayarı PCB şeması ve üretimi', subteam: 'Aviyonik', status: 'not_started', evidence_url: '', notes: '', sort_order: 2 },
+    { id: 'e1111111-1111-4111-8111-111111111107', gate_code: 'ahr', title: 'Tam roket mekanik entegrasyon provası', subteam: 'Yapısal', status: 'not_started', evidence_url: '', notes: '', sort_order: 1 },
+    { id: 'e1111111-1111-4111-8111-111111111108', gate_code: 'field', title: 'Emniyet pinleri ve kurtarma devresi süreklilik kontrolü', subteam: 'Aviyonik', status: 'not_started', evidence_url: '', notes: '', sort_order: 1 },
+  ];
+
+  const bomItems = [
+    { id: 'f1111111-1111-4111-8111-111111111101', subsystem: 'Aviyonik', part_name: 'STM32 + LoRa Uçuş Bilgisayarı PCB', part_type: 'srad', quantity: 2, unit_mass_g: 145, unit_cost_try: 3200, procurement_status: 'planned', revision: 'Rev B', supplier_url: '', notes: 'Yedekli çift kart' },
+    { id: 'f1111111-1111-4111-8111-111111111102', subsystem: 'Yapısal', part_name: 'Karbon Fiber Gövde Borusu (130mm)', part_type: 'srad', quantity: 2, unit_mass_g: 1850, unit_cost_try: 6400, procurement_status: 'ordered', revision: 'Rev A', supplier_url: '', notes: 'Üst + alt gövde' },
+    { id: 'f1111111-1111-4111-8111-111111111103', subsystem: 'Kurtarma', part_name: 'Ana Paraşüt (Ripstop Naylon 2.4m)', part_type: 'cots', quantity: 1, unit_mass_g: 620, unit_cost_try: 4100, procurement_status: 'received', revision: 'Rev A', supplier_url: '', notes: 'İniş hızı 6.2 m/s' },
+    { id: 'f1111111-1111-4111-8111-111111111104', subsystem: 'İtki', part_name: '6061-T6 Alüminyum Motor Yuvası & Tutucu', part_type: 'srad', quantity: 1, unit_mass_g: 410, unit_cost_try: 2250, procurement_status: 'manufactured', revision: 'Rev A', supplier_url: '', notes: 'CNC işleme tamam' },
+  ];
+
+  const testLogs = [
+    { id: 'f2222222-2222-4222-8222-222222222201', title: 'LoRa 868 MHz Açık Alan Menzil Testi', subsystem: 'Aviyonik', test_date: '2026-12-03', result: 'passed', summary: '3.2 km görüş hattında paket kaybı %1.2 altında doğrulandı.', evidence_url: '' },
+    { id: 'f2222222-2222-4222-8222-222222222202', title: 'Soğuk Gaz Ayrılma Mekanizması İlk Denemesi', subsystem: 'Kurtarma', test_date: '2026-12-14', result: 'planned', summary: 'CO2 tüpü ile burun konisi ayrılma kuvveti ölçülecek.', evidence_url: '' },
+  ];
+
+  const riskItems = [
+    { id: 'f3333333-3333-4333-8333-333333333301', title: 'Yüksek İrtifada Telemetri Anten Polarizasyon Kaybı', subsystem: 'Aviyonik', likelihood: 3, impact: 4, mitigation: 'Gövde içi fiberglass pencere + yer istasyonunda dairesel polarizasyonlu yagi anten.', status: 'mitigated' },
+    { id: 'f3333333-3333-4333-8333-333333333302', title: 'Ayrılma Anında Şok Kordonu Sürtünme Hasarı', subsystem: 'Kurtarma', likelihood: 2, impact: 5, mitigation: 'Gövde ağzında Kevlar koruyucu kılıf ve alüminyum dudak pahı uygulaması.', status: 'open' },
+  ];
+
+  const inboxEvents = [
+    {
+      id: '55555555-5555-4555-8555-555555555501',
+      recipient_id: members[0].id,
+      actor_name: members[2].display_name,
+      event_type: 'task_assigned',
+      title: 'Yeni görev atandı: Kaynak özeti (AVI-01)',
+      body: 'Son teslim tarihi 11 Aralık. İlgili şablon eklendi.',
+      target_tab: 'my-tasks',
+      target_id: tasks[0].id,
+      is_read: false,
+      created_at: '2026-12-06T09:00:00Z',
+    },
+    {
+      id: '55555555-5555-4555-8555-555555555502',
+      recipient_id: members[0].id,
+      actor_name: members[2].display_name,
+      event_type: 'comment',
+      title: 'AVI-01 görevine yeni yorum eklendi',
+      body: '433 MHz ve 868 MHz menzil karşılaştırmasını tabloya eklemeyi unutma.',
+      target_tab: 'my-tasks',
+      target_id: tasks[0].id,
+      is_read: false,
+      created_at: '2026-12-06T09:15:00Z',
+    },
+  ];
+
   return {
     parentFolderId,
     currentWeekCode: '2026-W50',
     members,
     tasks,
     submissions: [],
+    submissionVersions: [],
     sharedItems,
     taskComments,
+    inboxEvents,
+    gateChecklists,
+    bomItems,
+    testLogs,
+    riskItems,
+    onboardingProgress: new Map(), // memberId -> Set(stepKey)
     sessions: new Map(),
     driveTokens: new Map([
       ['sim_drive_token_caner', members[0].id],
@@ -631,6 +704,7 @@ export async function createLocalPortalServer(options = {}) {
         }
         const newTask = {
           id: crypto.randomUUID(),
+          task_code: body.taskCode?.trim() || `TSK-${String(db.tasks.length + 1).padStart(2, '0')}`,
           week_code: (body.weekCode || db.currentWeekCode).trim(),
           week_label: (body.weekLabel || 'Bu hafta · 7–13 Aralık').trim(),
           assignee_id: assignee.id,
@@ -640,12 +714,36 @@ export async function createLocalPortalServer(options = {}) {
           due_date: body.dueDate,
           priority: ['low', 'normal', 'high'].includes(body.priority) ? body.priority : 'normal',
           subteam_tag: body.subteamTag?.trim() || assignee.subteam || null,
+          checklist: Array.isArray(body.checklist) ? body.checklist : [],
           resource_links: Array.isArray(body.resourceLinks) ? body.resourceLinks : [],
           published: body.published !== false,
           updated_at: new Date().toISOString(),
         };
         db.tasks.unshift(newTask);
         sendJson(res, 201, { task: newTask });
+        return;
+      }
+
+      if (pathname === '/api/tasks/rollover' && req.method === 'POST') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const { fromWeek, toWeek, toWeekLabel, daysShift = 7 } = await readJsonBody(req);
+        let movedCount = 0;
+        for (const t of db.tasks) {
+          if (t.week_code !== String(fromWeek || '').trim() || !t.published) continue;
+          const sub = db.submissions.find((s) => s.task_id === t.id && s.member_id === t.assignee_id);
+          if (sub && (sub.review_status === 'submitted' || sub.review_status === 'approved')) continue;
+          t.week_code = String(toWeek || '').trim();
+          t.week_label = String(toWeekLabel || t.week_label).trim();
+          const d = new Date(`${t.due_date}T00:00:00Z`);
+          if (!Number.isNaN(d.getTime())) {
+            d.setUTCDate(d.getUTCDate() + Number(daysShift || 7));
+            t.due_date = d.toISOString().slice(0, 10);
+          }
+          t.updated_at = new Date().toISOString();
+          movedCount += 1;
+        }
+        sendJson(res, 200, { movedCount, toWeek: String(toWeek || '').trim() });
         return;
       }
 
@@ -667,6 +765,7 @@ export async function createLocalPortalServer(options = {}) {
           }
           created.push({
             id: crypto.randomUUID(),
+            task_code: item.taskCode?.trim() || `TSK-${String(db.tasks.length + created.length + 1).padStart(2, '0')}`,
             week_code: (item.weekCode || db.currentWeekCode).trim(),
             week_label: (item.weekLabel || 'Bu hafta · 7–13 Aralık').trim(),
             assignee_id: assignee.id,
@@ -676,6 +775,7 @@ export async function createLocalPortalServer(options = {}) {
             due_date: item.dueDate,
             priority: ['low', 'normal', 'high'].includes(item.priority) ? item.priority : 'normal',
             subteam_tag: item.subteamTag?.trim() || assignee.subteam || null,
+            checklist: Array.isArray(item.checklist) ? item.checklist : [],
             resource_links: Array.isArray(item.resourceLinks) ? item.resourceLinks : [],
             published: item.published !== false,
             updated_at: new Date().toISOString(),
@@ -696,6 +796,7 @@ export async function createLocalPortalServer(options = {}) {
           return;
         }
         const body = await readJsonBody(req);
+        if (body.taskCode !== undefined) existing.task_code = body.taskCode?.trim() || existing.task_code;
         if (body.weekCode) existing.week_code = body.weekCode.trim();
         if (body.weekLabel) existing.week_label = body.weekLabel.trim();
         if (body.assigneeId) existing.assignee_id = body.assigneeId;
@@ -705,6 +806,7 @@ export async function createLocalPortalServer(options = {}) {
         if (body.dueDate) existing.due_date = body.dueDate;
         if (['low', 'normal', 'high'].includes(body.priority)) existing.priority = body.priority;
         if (body.subteamTag !== undefined) existing.subteam_tag = body.subteamTag?.trim() || null;
+        if (Array.isArray(body.checklist)) existing.checklist = body.checklist;
         if (body.published !== undefined) existing.published = Boolean(body.published);
         if (Array.isArray(body.resourceLinks)) existing.resource_links = body.resourceLinks;
         existing.updated_at = new Date().toISOString();
@@ -742,7 +844,7 @@ export async function createLocalPortalServer(options = {}) {
         return;
       }
 
-      // 7. Teslimler ve Kaptan İncelemesi
+      // 7. Teslimler, Sürüm Geçmişi ve Kaptan İncelemesi
       if (pathname === '/api/submissions' && req.method === 'GET') {
         const auth = requireActiveMember(req, res);
         if (!auth) return;
@@ -750,6 +852,16 @@ export async function createLocalPortalServer(options = {}) {
           ? db.submissions
           : db.submissions.filter((s) => s.member_id === auth.member.id);
         sendJson(res, 200, { submissions: visible });
+        return;
+      }
+
+      if (pathname === '/api/submission-versions' && req.method === 'GET') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const visible = auth.member.role === 'captain'
+          ? db.submissionVersions
+          : db.submissionVersions.filter((v) => v.member_id === auth.member.id);
+        sendJson(res, 200, { versions: visible });
         return;
       }
 
@@ -844,6 +956,7 @@ export async function createLocalPortalServer(options = {}) {
           const prev = db.submissions[existingIdx];
           const isSameRetry =
             prev.client_upload_key === clientUploadKey || prev.drive_file_id === driveFileId;
+          const nextVersion = isSameRetry ? (prev.version_number || 1) : (prev.version_number || 1) + 1;
           const updated = {
             ...prev,
             client_upload_key: clientUploadKey,
@@ -856,12 +969,30 @@ export async function createLocalPortalServer(options = {}) {
             member_note: isSameRetry ? (cleanNote || prev.member_note || '') : cleanNote,
             review_status: isSameRetry ? prev.review_status : 'submitted',
             review_note: isSameRetry ? prev.review_note : '',
+            version_number: nextVersion,
             reviewed_at: isSameRetry ? prev.reviewed_at : null,
             reviewed_by: isSameRetry ? prev.reviewed_by : null,
             submitted_at: isSameRetry ? prev.submitted_at : nowIso,
             updated_at: nowIso,
           };
           db.submissions[existingIdx] = updated;
+          if (!isSameRetry) {
+            db.submissionVersions.unshift({
+              id: crypto.randomUUID(),
+              submission_id: updated.id,
+              task_id: updated.task_id,
+              member_id: updated.member_id,
+              version_number: nextVersion,
+              drive_file_id: updated.drive_file_id,
+              file_name: updated.file_name,
+              file_size_bytes: updated.file_size_bytes,
+              drive_web_url: updated.drive_web_url,
+              member_note: updated.member_note,
+              review_status: updated.review_status,
+              review_note: '',
+              submitted_at: updated.submitted_at,
+            });
+          }
           sendJson(res, 200, { submission: updated });
           return;
         }
@@ -880,12 +1011,29 @@ export async function createLocalPortalServer(options = {}) {
           member_note: cleanNote,
           review_status: 'submitted',
           review_note: '',
+          version_number: 1,
+          checklist_results: [],
           reviewed_at: null,
           reviewed_by: null,
           submitted_at: nowIso,
           updated_at: nowIso,
         };
         db.submissions.unshift(created);
+        db.submissionVersions.unshift({
+          id: crypto.randomUUID(),
+          submission_id: created.id,
+          task_id: created.task_id,
+          member_id: created.member_id,
+          version_number: 1,
+          drive_file_id: created.drive_file_id,
+          file_name: created.file_name,
+          file_size_bytes: created.file_size_bytes,
+          drive_web_url: created.drive_web_url,
+          member_note: created.member_note,
+          review_status: created.review_status,
+          review_note: '',
+          submitted_at: created.submitted_at,
+        });
         sendJson(res, 201, { submission: created });
         return;
       }
@@ -901,16 +1049,26 @@ export async function createLocalPortalServer(options = {}) {
           sendJson(res, 404, { error: 'Teslim kaydı bulunamadı.' });
           return;
         }
-        const { reviewStatus, reviewNote } = await readJsonBody(req);
+        const { reviewStatus, reviewNote, checklistResults } = await readJsonBody(req);
         if (!['submitted', 'approved', 'revision_requested'].includes(reviewStatus)) {
           sendJson(res, 400, { error: 'Geçersiz inceleme durumu.' });
           return;
         }
         existing.review_status = reviewStatus;
         existing.review_note = String(reviewNote || '').trim().slice(0, 500);
+        if (Array.isArray(checklistResults)) {
+          existing.checklist_results = checklistResults;
+        }
         existing.reviewed_at = reviewStatus === 'submitted' ? null : new Date().toISOString();
         existing.reviewed_by = reviewStatus === 'submitted' ? null : auth.member.id;
         existing.updated_at = new Date().toISOString();
+        const ver = db.submissionVersions.find(
+          (v) => v.submission_id === existing.id && v.version_number === (existing.version_number || 1),
+        );
+        if (ver) {
+          ver.review_status = existing.review_status;
+          ver.review_note = existing.review_note;
+        }
         sendJson(res, 200, { submission: existing });
         return;
       }
@@ -1068,6 +1226,337 @@ export async function createLocalPortalServer(options = {}) {
             return a.subteam.localeCompare(b.subteam, 'tr') || a.displayName.localeCompare(b.displayName, 'tr');
           });
         sendJson(res, 200, { directory });
+        return;
+      }
+
+      // 8c. Portal İçi Gelen Kutusu (Inbox)
+      if (pathname === '/api/inbox' && req.method === 'GET') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const events = db.inboxEvents
+          .filter((e) => e.recipient_id === auth.member.id)
+          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+        sendJson(res, 200, { events });
+        return;
+      }
+
+      if (pathname === '/api/inbox' && req.method === 'POST') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const body = await readJsonBody(req);
+        if (!body.recipientId || !body.title?.trim()) {
+          sendJson(res, 400, { error: 'Alıcı ve başlık zorunludur.' });
+          return;
+        }
+        const created = {
+          id: crypto.randomUUID(),
+          recipient_id: body.recipientId,
+          actor_name: auth.member.display_name,
+          event_type: body.eventType || 'info',
+          title: body.title.trim().slice(0, 180),
+          body: String(body.body || '').trim().slice(0, 500),
+          target_tab: body.targetTab || 'my-tasks',
+          target_id: body.targetId || '',
+          is_read: false,
+          created_at: new Date().toISOString(),
+        };
+        db.inboxEvents.unshift(created);
+        sendJson(res, 201, { event: created });
+        return;
+      }
+
+      if (pathname === '/api/inbox/read-all' && req.method === 'POST') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        for (const ev of db.inboxEvents) {
+          if (ev.recipient_id === auth.member.id) ev.is_read = true;
+        }
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (pathname.startsWith('/api/inbox/') && pathname.endsWith('/read') && req.method === 'POST') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const evId = decodeURIComponent(pathname.slice('/api/inbox/'.length, -'/read'.length));
+        const ev = db.inboxEvents.find((e) => e.id === evId && e.recipient_id === auth.member.id);
+        if (ev) ev.is_read = true;
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      // 8d. TEKNOFEST Yarışma Kapıları (ÖTR / KTR / AHR / Saha)
+      if (pathname === '/api/gates' && req.method === 'GET') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        sendJson(res, 200, { gates: db.gateChecklists });
+        return;
+      }
+
+      if (pathname === '/api/gates' && req.method === 'POST') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const body = await readJsonBody(req);
+        if (!body.title?.trim() || !body.gateCode) {
+          sendJson(res, 400, { error: 'Kapı ve başlık zorunludur.' });
+          return;
+        }
+        const gate = {
+          id: crypto.randomUUID(),
+          gate_code: body.gateCode,
+          title: body.title.trim(),
+          subteam: body.subteam || 'Genel',
+          status: body.status || 'not_started',
+          evidence_url: body.evidenceUrl?.trim() || '',
+          notes: (body.notes || '').trim(),
+          sort_order: Number(body.sortOrder ?? db.gateChecklists.length + 1),
+        };
+        db.gateChecklists.push(gate);
+        sendJson(res, 201, { gate });
+        return;
+      }
+
+      if (pathname.startsWith('/api/gates/') && req.method === 'PATCH') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const id = decodeURIComponent(pathname.slice('/api/gates/'.length));
+        const existing = db.gateChecklists.find((g) => g.id === id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Kapı maddesi bulunamadı.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (body.title && auth.member.role === 'captain') existing.title = body.title.trim();
+        if (body.subteam && auth.member.role === 'captain') existing.subteam = body.subteam;
+        if (body.gateCode && auth.member.role === 'captain') existing.gate_code = body.gateCode;
+        if (body.status) existing.status = body.status;
+        if (body.evidenceUrl !== undefined) existing.evidence_url = String(body.evidenceUrl || '').trim();
+        if (body.notes !== undefined) existing.notes = String(body.notes || '').trim();
+        sendJson(res, 200, { gate: existing });
+        return;
+      }
+
+      if (pathname.startsWith('/api/gates/') && req.method === 'DELETE') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const id = decodeURIComponent(pathname.slice('/api/gates/'.length));
+        const idx = db.gateChecklists.findIndex((g) => g.id === id);
+        if (idx >= 0) db.gateChecklists.splice(idx, 1);
+        sendJson(res, 204, null);
+        return;
+      }
+
+      // 8e. Oryantasyon Kontrol Listesi
+      if (pathname === '/api/onboarding' && req.method === 'GET') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const steps = [...(db.onboardingProgress.get(auth.member.id) ?? [])];
+        sendJson(res, 200, { steps });
+        return;
+      }
+
+      if (pathname === '/api/onboarding' && req.method === 'POST') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const { stepKey, completed } = await readJsonBody(req);
+        if (!stepKey) {
+          sendJson(res, 400, { error: 'Adım anahtarı zorunludur.' });
+          return;
+        }
+        let set = db.onboardingProgress.get(auth.member.id);
+        if (!set) {
+          set = new Set();
+          db.onboardingProgress.set(auth.member.id, set);
+        }
+        if (completed) set.add(stepKey);
+        else set.delete(stepKey);
+        sendJson(res, 200, { steps: [...set] });
+        return;
+      }
+
+      // 8f. Kütle Bütçesi & BOM, Test Kayıtları, Risk Matrisi
+      if (pathname === '/api/bom' && req.method === 'GET') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        sendJson(res, 200, { items: db.bomItems });
+        return;
+      }
+
+      if (pathname === '/api/bom' && req.method === 'POST') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const body = await readJsonBody(req);
+        if (!body.partName?.trim()) {
+          sendJson(res, 400, { error: 'Parça adı zorunludur.' });
+          return;
+        }
+        const item = {
+          id: crypto.randomUUID(),
+          subsystem: body.subsystem || 'Genel',
+          part_name: body.partName.trim(),
+          part_type: body.partType === 'srad' ? 'srad' : 'cots',
+          quantity: Math.max(1, Number(body.quantity || 1)),
+          unit_mass_g: Math.max(0, Number(body.unitMassG || 0)),
+          unit_cost_try: Math.max(0, Number(body.unitCostTry || 0)),
+          procurement_status: body.procurementStatus || 'planned',
+          revision: (body.revision || 'Rev A').trim(),
+          supplier_url: (body.supplierUrl || '').trim(),
+          notes: (body.notes || '').trim(),
+        };
+        db.bomItems.unshift(item);
+        sendJson(res, 201, { item });
+        return;
+      }
+
+      if (pathname.startsWith('/api/bom/') && req.method === 'PATCH') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const id = decodeURIComponent(pathname.slice('/api/bom/'.length));
+        const existing = db.bomItems.find((i) => i.id === id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'BOM kalemi bulunamadı.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (body.subsystem) existing.subsystem = body.subsystem;
+        if (body.partName) existing.part_name = body.partName.trim();
+        if (body.partType) existing.part_type = body.partType;
+        if (body.quantity !== undefined) existing.quantity = Math.max(1, Number(body.quantity));
+        if (body.unitMassG !== undefined) existing.unit_mass_g = Math.max(0, Number(body.unitMassG));
+        if (body.unitCostTry !== undefined) existing.unit_cost_try = Math.max(0, Number(body.unitCostTry));
+        if (body.procurementStatus) existing.procurement_status = body.procurementStatus;
+        if (body.revision !== undefined) existing.revision = String(body.revision).trim();
+        if (body.supplierUrl !== undefined) existing.supplier_url = String(body.supplierUrl || '').trim();
+        if (body.notes !== undefined) existing.notes = String(body.notes || '').trim();
+        sendJson(res, 200, { item: existing });
+        return;
+      }
+
+      if (pathname.startsWith('/api/bom/') && req.method === 'DELETE') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const id = decodeURIComponent(pathname.slice('/api/bom/'.length));
+        const idx = db.bomItems.findIndex((i) => i.id === id);
+        if (idx >= 0) db.bomItems.splice(idx, 1);
+        sendJson(res, 204, null);
+        return;
+      }
+
+      if (pathname === '/api/tests' && req.method === 'GET') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        sendJson(res, 200, { tests: db.testLogs });
+        return;
+      }
+
+      if (pathname === '/api/tests' && req.method === 'POST') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const body = await readJsonBody(req);
+        if (!body.title?.trim() || !body.testDate) {
+          sendJson(res, 400, { error: 'Test başlığı ve tarihi zorunludur.' });
+          return;
+        }
+        const test = {
+          id: crypto.randomUUID(),
+          title: body.title.trim(),
+          subsystem: body.subsystem || 'Genel',
+          test_date: body.testDate,
+          result: body.result || 'planned',
+          summary: (body.summary || '').trim(),
+          evidence_url: (body.evidenceUrl || '').trim(),
+        };
+        db.testLogs.unshift(test);
+        sendJson(res, 201, { test });
+        return;
+      }
+
+      if (pathname.startsWith('/api/tests/') && req.method === 'PATCH') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const id = decodeURIComponent(pathname.slice('/api/tests/'.length));
+        const existing = db.testLogs.find((t) => t.id === id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Test kaydı bulunamadı.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (body.title) existing.title = body.title.trim();
+        if (body.subsystem) existing.subsystem = body.subsystem;
+        if (body.testDate) existing.test_date = body.testDate;
+        if (body.result) existing.result = body.result;
+        if (body.summary !== undefined) existing.summary = String(body.summary || '').trim();
+        if (body.evidenceUrl !== undefined) existing.evidence_url = String(body.evidenceUrl || '').trim();
+        sendJson(res, 200, { test: existing });
+        return;
+      }
+
+      if (pathname.startsWith('/api/tests/') && req.method === 'DELETE') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const id = decodeURIComponent(pathname.slice('/api/tests/'.length));
+        const idx = db.testLogs.findIndex((t) => t.id === id);
+        if (idx >= 0) db.testLogs.splice(idx, 1);
+        sendJson(res, 204, null);
+        return;
+      }
+
+      if (pathname === '/api/risks' && req.method === 'GET') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        sendJson(res, 200, { risks: db.riskItems });
+        return;
+      }
+
+      if (pathname === '/api/risks' && req.method === 'POST') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const body = await readJsonBody(req);
+        if (!body.title?.trim()) {
+          sendJson(res, 400, { error: 'Risk başlığı zorunludur.' });
+          return;
+        }
+        const risk = {
+          id: crypto.randomUUID(),
+          title: body.title.trim(),
+          subsystem: body.subsystem || 'Genel',
+          likelihood: Math.min(5, Math.max(1, Number(body.likelihood || 2))),
+          impact: Math.min(5, Math.max(1, Number(body.impact || 3))),
+          mitigation: (body.mitigation || '').trim(),
+          status: body.status || 'open',
+        };
+        db.riskItems.unshift(risk);
+        sendJson(res, 201, { risk });
+        return;
+      }
+
+      if (pathname.startsWith('/api/risks/') && req.method === 'PATCH') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const id = decodeURIComponent(pathname.slice('/api/risks/'.length));
+        const existing = db.riskItems.find((r) => r.id === id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Risk kaydı bulunamadı.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (body.title) existing.title = body.title.trim();
+        if (body.subsystem) existing.subsystem = body.subsystem;
+        if (body.likelihood !== undefined) existing.likelihood = Math.min(5, Math.max(1, Number(body.likelihood)));
+        if (body.impact !== undefined) existing.impact = Math.min(5, Math.max(1, Number(body.impact)));
+        if (body.mitigation !== undefined) existing.mitigation = String(body.mitigation || '').trim();
+        if (body.status) existing.status = body.status;
+        sendJson(res, 200, { risk: existing });
+        return;
+      }
+
+      if (pathname.startsWith('/api/risks/') && req.method === 'DELETE') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const id = decodeURIComponent(pathname.slice('/api/risks/'.length));
+        const idx = db.riskItems.findIndex((r) => r.id === id);
+        if (idx >= 0) db.riskItems.splice(idx, 1);
+        sendJson(res, 204, null);
         return;
       }
 
@@ -1334,4 +1823,4 @@ if (isDirectRun) {
   server.listen(port, '127.0.0.1', () => {
     console.log(`CORE Roket 2027 Portal (yerel doğrulama): http://localhost:${port}`);
   });
-}
+            }
