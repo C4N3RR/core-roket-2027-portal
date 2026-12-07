@@ -245,23 +245,187 @@ function escapeCsvCell(value) {
 }
 
 export function buildSubmissionsCsv(rows = []) {
-  const header = ['Üye', 'Alt Ekip', 'Görev', 'Hafta', 'Son Tarih', 'Durum', 'Dosya Adı', 'Boyut', 'Teslim Tarihi', 'Üye Notu', 'İnceleme Notu', 'Drive Bağlantısı'];
+  const header = ['Kod', 'Üye', 'Alt Ekip', 'Görev', 'Hafta', 'Son Tarih', 'Durum', 'Sürüm', 'Dosya Adı', 'Boyut', 'Teslim Tarihi', 'Üye Notu', 'İnceleme Notu', 'Drive Bağlantısı'];
   const lines = [header.map(escapeCsvCell).join(',')];
   for (const row of rows) {
     lines.push(
       [
+        row.task?.taskCode || '',
         row.member?.displayName || 'Üye',
         row.member?.subteam || 'Genel',
         row.task?.title || '',
         row.task?.weekCode || '',
         row.task?.dueDate || '',
         row.statusInfo?.label || '',
+        row.submission ? `v${row.submission.versionNumber || 1}` : '',
         row.submission?.fileName || '',
         row.submission ? formatBytes(row.submission.fileSizeBytes) : '',
         row.submission ? formatDateTimeShort(row.submission.submittedAt) : '',
         row.submission?.memberNote || '',
         row.submission?.reviewNote || '',
         row.submission?.driveWebUrl || '',
+      ]
+        .map(escapeCsvCell)
+        .join(','),
+    );
+  }
+  return `\uFEFF${lines.join('\r\n')}\r\n`;
+}
+
+export const GATE_META = [
+  { id: 'otr', label: 'ÖTR · Ön Tasarım', shortLabel: 'ÖTR' },
+  { id: 'ktr', label: 'KTR · Kritik Tasarım', shortLabel: 'KTR' },
+  { id: 'ahr', label: 'AHR · Atışa Hazırlık', shortLabel: 'AHR' },
+  { id: 'field', label: 'Saha Emniyet', shortLabel: 'Saha' },
+];
+
+export const GATE_STATUS_META = {
+  not_started: { label: 'Başlanmadı', tone: 'pending' },
+  in_progress: { label: 'Sürüyor', tone: 'submitted' },
+  verified: { label: 'Doğrulandı', tone: 'approved' },
+};
+
+export const PROCUREMENT_STATUS_META = {
+  planned: { label: 'Planlandı', tone: 'pending' },
+  ordered: { label: 'Sipariş edildi', tone: 'submitted' },
+  received: { label: 'Teslim alındı', tone: 'approved' },
+  manufactured: { label: 'Üretildi', tone: 'approved' },
+};
+
+export const TEST_RESULT_META = {
+  planned: { label: 'Planlandı', tone: 'pending' },
+  passed: { label: 'Başarılı', tone: 'approved' },
+  partial: { label: 'Kısmi', tone: 'revision' },
+  failed: { label: 'Başarısız', tone: 'overdue' },
+};
+
+export const RISK_STATUS_META = {
+  open: { label: 'Açık Risk', tone: 'overdue' },
+  mitigated: { label: 'Azaltıldı', tone: 'submitted' },
+  closed: { label: 'Kapatıldı', tone: 'approved' },
+};
+
+export const ONBOARDING_STEPS = [
+  {
+    key: 'drive_folder_bound',
+    title: 'Kişisel Drive teslim klasörünü bağla',
+    detail: 'Görevlerim ekranından sana atanan Google Drive klasörünü Picker ile doğrula.',
+  },
+  {
+    key: 'read_competition_spec',
+    title: '2027 Yarışma Teknik Şartnamesini incele',
+    detail: 'Ortak Alan → Şartnameler sekmesinden güncel teknik kuralları ve irtifa hedeflerini oku.',
+  },
+  {
+    key: 'review_otr_gates',
+    title: 'ÖTR / KTR aşama kapılarını gözden geçir',
+    detail: 'Kapılar ekranında kendi alt ekibinin sorumlu olduğu rapor maddelerini kontrol et.',
+  },
+  {
+    key: 'first_task_delivered',
+    title: 'İlk haftalık görev teslimini gerçekleştir',
+    detail: 'Görevlerim üzerinden en az bir görev için Drive’a doğrulanmış dosya yükle.',
+  },
+  {
+    key: 'workshop_safety_ack',
+    title: 'Atölye ve test sahası güvenlik kurallarını onayla',
+    detail: 'Kompozit, lehim ve piroteknik çalışma kurallarını okuyup alt ekip liderinle teyitleş.',
+  },
+];
+
+export function generateTaskCodePrefix(subteam) {
+  const clean = String(subteam || 'COR')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'I')
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase();
+  return (clean.slice(0, 3) || 'COR').padEnd(3, 'X');
+}
+
+export function groupMemberTasks(tasks, getSubmissionFn, currentWeekCode = '') {
+  const groups = [
+    { id: 'urgent', label: 'Acil · Revizyon ve Öncelikli', items: [] },
+    { id: 'current', label: 'Bu Hafta', items: [] },
+    { id: 'upcoming', label: 'Yaklaşan ve Diğer Haftalar', items: [] },
+    { id: 'completed', label: 'Tamamlananlar ve İncelemedekiler', items: [] },
+  ];
+
+  for (const task of tasks) {
+    const sub = getSubmissionFn(task.id);
+    const st = computeTaskStatus(task, sub);
+    if (st.code === 'approved' || st.code === 'submitted') {
+      groups[3].items.push(task);
+    } else if (st.code === 'revision_requested' || st.code === 'overdue' || task.priority === 'high') {
+      groups[0].items.push(task);
+    } else if (!currentWeekCode || task.weekCode === currentWeekCode) {
+      groups[1].items.push(task);
+    } else {
+      groups[2].items.push(task);
+    }
+  }
+  return groups.filter((g) => g.items.length > 0);
+}
+
+export function computeRiskLevel(likelihood, impact) {
+  const score = Number(likelihood || 1) * Number(impact || 1);
+  if (score >= 15) return { score, label: `Kritik (${score})`, tone: 'overdue' };
+  if (score >= 8) return { score, label: `Orta (${score})`, tone: 'revision' };
+  return { score, label: `Düşük (${score})`, tone: 'approved' };
+}
+
+export function buildMonthGrid(year, monthIndex) {
+  const firstDay = new Date(Date.UTC(year, monthIndex, 1));
+  const startOffset = (firstDay.getUTCDay() || 7) - 1; // Pazartesi = 0
+  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const cells = [];
+  for (let i = 0; i < startOffset; i += 1) {
+    cells.push({ empty: true });
+  }
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const iso = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    cells.push({ empty: false, day, iso });
+  }
+  while (cells.length % 7 !== 0) {
+    cells.push({ empty: true });
+  }
+  return cells;
+}
+
+export function parseChecklistLines(rawText) {
+  if (!rawText || !rawText.trim()) return [];
+  return rawText
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[-*\[\]x\s•]+/i, '').trim())
+    .filter(Boolean)
+    .map((text, idx) => ({ id: `chk_${idx + 1}`, text, checked: false }));
+}
+
+export function serializeChecklistLines(items = []) {
+  if (!Array.isArray(items) || !items.length) return '';
+  return items.map((item) => item.text || '').filter(Boolean).join('\n');
+}
+
+export function buildBomCsv(items = []) {
+  const header = ['Alt Sistem', 'Parça Adı', 'Tip', 'Adet', 'Birim Kütle (g)', 'Toplam Kütle (g)', 'Birim Maliyet (TRY)', 'Toplam Maliyet (TRY)', 'Tedarik Durumu', 'Revizyon', 'Not'];
+  const lines = [header.map(escapeCsvCell).join(',')];
+  for (const item of items) {
+    const qty = Number(item.quantity || 0);
+    const mass = Number(item.unitMassG || 0);
+    const cost = Number(item.unitCostTry || 0);
+    lines.push(
+      [
+        item.subsystem || 'Genel',
+        item.partName || '',
+        item.partType === 'srad' ? 'Özgün (SRAD)' : 'Hazır (COTS)',
+        qty,
+        mass.toFixed(1),
+        (qty * mass).toFixed(1),
+        cost.toFixed(2),
+        (qty * cost).toFixed(2),
+        PROCUREMENT_STATUS_META[item.procurementStatus]?.label || item.procurementStatus,
+        item.revision || 'Rev A',
+        item.notes || '',
       ]
         .map(escapeCsvCell)
         .join(','),
