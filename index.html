@@ -9,13 +9,12 @@
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
   <script>
     (() => {
       try {
         const saved = localStorage.getItem('core_roket_theme');
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+        const theme = saved === 'dark' || saved === 'light' ? saved : 'light';
         document.documentElement.dataset.theme = theme;
       } catch {
         document.documentElement.dataset.theme = 'light';
@@ -81,6 +80,10 @@
               <span class="hide-on-xs">Ara / Komut</span>
               <kbd class="kbd-hint hide-on-xs">Ctrl+K</kbd>
             </button>
+            <button id="profile-quick-btn" type="button" class="ghost-btn icon-text-btn" hidden aria-label="Profilim">
+              <span id="profile-quick-icon" class="btn-icon-slot" aria-hidden="true"></span>
+              <span class="hide-on-xs">Profilim</span>
+            </button>
             <button
               id="theme-toggle"
               type="button"
@@ -116,59 +119,86 @@
 
         <!-- Giriş Ekranı -->
         <section id="auth-view" class="auth-layout" aria-labelledby="auth-heading" hidden>
-          <div class="card auth-card">
-            <div class="auth-header">
-              <div class="brand-badge brand-badge-lg" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>
-                  <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>
-                  <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/>
-                  <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>
-                </svg>
-              </div>
-              <div>
-                <p class="eyebrow">CORE Roket 2027</p>
-                <h1 id="auth-heading">Haftalık görevler ve teslimler</h1>
-              </div>
+          <div class="auth-split">
+            <div class="auth-showcase">
+              <svg class="duo-hero-art" viewBox="0 0 168 168" fill="none" aria-hidden="true">
+                <circle cx="84" cy="84" r="76" fill="#e9f9d8"/>
+                <circle cx="84" cy="84" r="58" fill="#ddf4ff"/>
+                <path d="M24 106c0-7.5 6.2-13.5 14-13.5 2 0 3.9.4 5.6 1.2C46.3 87.3 52.6 83 60 83c9.7 0 17.5 7.6 17.5 17 0 .6 0 1.2-.1 1.8H24.6c-.4-.6-.6-1.2-.6-1.8Z" fill="#ffffff"/>
+                <path d="M104 118c0-6 5-11 11.2-11 1.6 0 3.1.3 4.5 1 2.2-5 7.2-8.5 13-8.5 7.8 0 14.3 6.2 14.3 13.8 0 .5 0 1-.1 1.5h-42.4c-.3-.4-.5-.9-.5-1.4Z" fill="#ffffff"/>
+                <circle cx="38" cy="46" r="5" fill="#ffc800"/>
+                <circle cx="132" cy="42" r="4" fill="#58cc02"/>
+                <circle cx="140" cy="64" r="3" fill="#1cb0f6"/>
+                <path d="M74 114 84 134l10-20Z" fill="#ffc800"/>
+                <path d="M78 114 84 126l6-12Z" fill="#ff9600"/>
+                <path d="M62 93 48 106v11l16.5-7M106 93l14 13v11l-16.5-7" fill="#58cc02" stroke="#58a700" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M84 32c14.5 12.8 21 30.8 21 50.5 0 5.4-.7 10.6-2 15.5H65c-1.3-4.9-2-10.1-2-15.5C63 62.8 69.5 44.8 84 32Z" fill="#ffffff" stroke="#e5e5e5" stroke-width="3"/>
+                <path d="M84 32c-7.5 6.6-13 15.1-16.6 24.5h33.2C97 47.1 91.5 38.6 84 32Z" fill="#58cc02"/>
+                <circle cx="84" cy="76" r="10.5" fill="#1cb0f6" stroke="#1899d6" stroke-width="3"/>
+                <circle cx="81" cy="73" r="3" fill="#ffffff" fill-opacity="0.8"/>
+              </svg>
+
+              <h1 id="auth-heading" class="auth-hero-title">Haftalık görevler ve teslimler, en sade haliyle.</h1>
+
+              <p class="lead-copy">
+                Onaylı takım Google hesabınla giriş yap; görevlerini takip et, dosyalarını Drive klasörüne yükle ve takım ilerlemesini tek yerden gör.
+              </p>
+
+              <ul class="auth-highlights">
+                <li>
+                  <span class="highlight-dot" data-color="green" aria-hidden="true"></span>
+                  <span>Kişisel Drive klasörüne doğrulamalı tek tıkla teslim</span>
+                </li>
+                <li>
+                  <span class="highlight-dot" data-color="blue" aria-hidden="true"></span>
+                  <span>Kaptan incelemesi, onay ve revizyon notları</span>
+                </li>
+                <li>
+                  <span class="highlight-dot" data-color="amber" aria-hidden="true"></span>
+                  <span>Yarışma kapıları (ÖTR · KTR · AHR), BOM ve ortak alan</span>
+                </li>
+              </ul>
             </div>
 
-            <p class="lead-copy">
-              Onaylı takım Google hesabınla giriş yap. Haftalık kişisel görevlerini gör, çıktını doğrudan Drive klasörüne yükle ve geri bildirimleri takip et.
-            </p>
+            <div class="card auth-card">
+              <div class="auth-header">
+                <div class="brand-badge brand-badge-lg" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>
+                    <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>
+                    <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/>
+                    <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>
+                  </svg>
+                </div>
+                <div>
+                  <p class="eyebrow">CORE Roket 2027</p>
+                  <h2 class="auth-card-title">Takım Girişi</h2>
+                </div>
+              </div>
 
-            <ul class="auth-highlights">
-              <li>
-                <span class="highlight-dot" aria-hidden="true"></span>
-                <span>Kişisel Drive klasörüne doğrulamalı tek tıkla teslim</span>
-              </li>
-              <li>
-                <span class="highlight-dot" aria-hidden="true"></span>
-                <span>Kaptan incelemesi, onay ve revizyon notları</span>
-              </li>
-              <li>
-                <span class="highlight-dot" aria-hidden="true"></span>
-                <span>Kilometre taşları, toplantı kararları ve ortak kaynak arşivi</span>
-              </li>
-            </ul>
+              <p class="muted-copy auth-card-sub">
+                Takım üyeliği doğrulanan hesaplar çalışma alanına ve kişisel Drive teslim klasörüne otomatik yönlendirilir.
+              </p>
 
-            <div class="auth-actions">
-              <button id="google-signin-btn" type="button" class="primary-btn full-btn">
-                <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="currentColor" d="M21.35 11.1H12v2.92h5.35c-.25 1.4-.98 2.52-2.1 3.27v2.7h3.4c1.99-1.83 3.13-4.54 3.13-7.8 0-.55-.06-1.08-.18-1.59z"/>
-                  <path fill="currentColor" d="M12 21c2.84 0 5.23-.94 6.97-2.55l-3.4-2.7c-.94.64-2.15 1.02-3.57 1.02-2.74 0-5.06-1.85-5.89-4.34H2.6v2.78A10.5 10.5 0 0 0 12 21z" opacity=".86"/>
-                  <path fill="currentColor" d="M6.11 12.43a6.3 6.3 0 0 1 0-3.86V5.79H2.6a10.5 10.5 0 0 0 0 9.42l3.51-2.78z" opacity=".72"/>
-                  <path fill="currentColor" d="M12 6.23c1.54 0 2.93.53 4.02 1.57l3.01-3.01C17.22 3.1 14.84 2 12 2A10.5 10.5 0 0 0 2.6 5.79l3.51 2.78C6.94 8.08 9.26 6.23 12 6.23z" opacity=".92"/>
-                </svg>
-                <span>Google ile giriş yap</span>
-              </button>
-            </div>
+              <div class="auth-actions">
+                <button id="google-signin-btn" type="button" class="primary-btn full-btn">
+                  <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="currentColor" d="M21.35 11.1H12v2.92h5.35c-.25 1.4-.98 2.52-2.1 3.27v2.7h3.4c1.99-1.83 3.13-4.54 3.13-7.8 0-.55-.06-1.08-.18-1.59z"/>
+                    <path fill="currentColor" d="M12 21c2.84 0 5.23-.94 6.97-2.55l-3.4-2.7c-.94.64-2.15 1.02-3.57 1.02-2.74 0-5.06-1.85-5.89-4.34H2.6v2.78A10.5 10.5 0 0 0 12 21z" opacity=".86"/>
+                    <path fill="currentColor" d="M6.11 12.43a6.3 6.3 0 0 1 0-3.86V5.79H2.6a10.5 10.5 0 0 0 0 9.42l3.51-2.78z" opacity=".72"/>
+                    <path fill="currentColor" d="M12 6.23c1.54 0 2.93.53 4.02 1.57l3.01-3.01C17.22 3.1 14.84 2 12 2A10.5 10.5 0 0 0 2.6 5.79l3.51 2.78C6.94 8.08 9.26 6.23 12 6.23z" opacity=".92"/>
+                  </svg>
+                  <span>Google ile giriş yap</span>
+                </button>
+              </div>
 
-            <p id="auth-error" class="inline-feedback error-text" role="alert" hidden></p>
+              <p id="auth-error" class="inline-feedback error-text" role="alert" hidden></p>
 
-            <!-- Yalnızca localhost doğrulama sunucusunda görünür; GitHub Pages statik yayında gizlidir -->
-            <div id="local-persona-box" class="local-persona-box" hidden>
-              <p class="section-caption">Yerel doğrulama profilleri (yalnızca localhost)</p>
-              <div id="local-persona-list" class="persona-grid"></div>
+              <!-- Yalnızca localhost doğrulama sunucusunda görünür; GitHub Pages statik yayında gizlidir -->
+              <div id="local-persona-box" class="local-persona-box" hidden>
+                <p class="section-caption">Yerel doğrulama profilleri (yalnızca localhost)</p>
+                <div id="local-persona-list" class="persona-grid"></div>
+              </div>
             </div>
           </div>
         </section>
@@ -318,6 +348,9 @@
 
         <!-- Mühendislik Merkezi (BOM / Test / Risk / Oryantasyon) -->
         <section id="engineering-view" class="portal-section" aria-label="Mühendislik Merkezi" hidden></section>
+
+        <!-- Kişisel Profil ve İletişim Ayarları -->
+        <section id="profile-view" class="portal-section" aria-labelledby="profile-heading" hidden></section>
 
         <!-- Kaptan: Görev Yönetimi -->
         <section id="captain-tasks-view" class="portal-section" aria-labelledby="captain-tasks-heading" hidden>
