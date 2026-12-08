@@ -26,6 +26,8 @@ const STATIC_FILES = new Map([
   ['/src/icons.mjs', ['src/icons.mjs', 'text/javascript; charset=utf-8']],
   ['/src/views-drawer-palette.mjs', ['src/views-drawer-palette.mjs', 'text/javascript; charset=utf-8']],
   ['/src/views-engineering.mjs', ['src/views-engineering.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/doc-viewer.mjs', ['src/doc-viewer.mjs', 'text/javascript; charset=utf-8']],
+  ['/src/views-documents.mjs', ['src/views-documents.mjs', 'text/javascript; charset=utf-8']],
 ]);
 
 async function loadOptionalSandboxConfig() {
@@ -76,7 +78,7 @@ function createSeedState(sandboxConfig) {
       id: '11111111-1111-4111-8111-111111111101',
       email: 'caner.test@example.com',
       display_name: 'Caner (Test Üyesi)',
-      subteam: 'Aviyonik',
+      subteam: 'Analiz',
       role: 'member',
       status: 'active',
       drive_folder_id: member1FolderId,
@@ -94,7 +96,7 @@ function createSeedState(sandboxConfig) {
       id: '11111111-1111-4111-8111-111111111102',
       email: 'uye2.test@example.com',
       display_name: 'Deniz (2. Test Üyesi)',
-      subteam: 'İtki',
+      subteam: 'PCB',
       role: 'member',
       status: 'active',
       drive_folder_id: member2FolderId,
@@ -141,7 +143,7 @@ function createSeedState(sandboxConfig) {
       id: '11111111-1111-4111-8111-111111111105',
       email: 'pasif.test@example.com',
       display_name: 'Erişimi Kaldırılan Hesap (Test)',
-      subteam: 'Yapısal',
+      subteam: 'Çizim',
       role: 'member',
       status: 'revoked',
       drive_folder_id: null,
@@ -178,7 +180,7 @@ function createSeedState(sandboxConfig) {
       expected_output: 'Aviyonik telemetri literatür taraması — tek sayfa PDF veya metin özeti',
       due_date: '2026-12-11',
       priority: 'high',
-      subteam_tag: 'Aviyonik',
+      subteam_tag: 'Analiz',
       checklist: [
         { id: 'chk_1', text: '433 MHz ve 868 MHz link bütçesi karşılaştırması eklendi', checked: false },
         { id: 'chk_2', text: 'Tek sayfa PDF / metin formatında özetlendi', checked: false },
@@ -200,7 +202,7 @@ function createSeedState(sandboxConfig) {
       expected_output: 'İtki alt ekip toplantı karar özeti (PDF / TXT)',
       due_date: '2026-12-12',
       priority: 'normal',
-      subteam_tag: 'İtki',
+      subteam_tag: 'PCB',
       checklist: [],
       resource_links: [],
       published: true,
@@ -370,30 +372,153 @@ function createSeedState(sandboxConfig) {
 
   const gateChecklists = [
     { id: 'e1111111-1111-4111-8111-111111111101', gate_code: 'otr', title: 'Genel sistem mimarisi, boy/çap ve motor seçimi', subteam: 'Yönetim', status: 'verified', evidence_url: '', notes: 'ÖTR taslak parametreleri belirlendi.', sort_order: 1 },
-    { id: 'e1111111-1111-4111-8111-111111111102', gate_code: 'otr', title: 'OpenRocket irtifa ve stabilite (1.5–2 cal) simülasyonu', subteam: 'Aerodinamik', status: 'in_progress', evidence_url: '', notes: 'Kanatçık geometrisi optimize ediliyor.', sort_order: 2 },
-    { id: 'e1111111-1111-4111-8111-111111111103', gate_code: 'otr', title: 'Çift kademeli kurtarma ve ayrılma senaryosu', subteam: 'Kurtarma', status: 'not_started', evidence_url: '', notes: '', sort_order: 3 },
-    { id: 'e1111111-1111-4111-8111-111111111104', gate_code: 'otr', title: 'Aviyonik blok diyagram ve link bütçesi özeti', subteam: 'Aviyonik', status: 'in_progress', evidence_url: '', notes: '', sort_order: 4 },
-    { id: 'e1111111-1111-4111-8111-111111111105', gate_code: 'ktr', title: 'ANSYS / SolidWorks mukavemet ve burkulma analizleri', subteam: 'Yapısal', status: 'not_started', evidence_url: '', notes: '', sort_order: 1 },
-    { id: 'e1111111-1111-4111-8111-111111111106', gate_code: 'ktr', title: 'Çift yedekli uçuş bilgisayarı PCB şeması ve üretimi', subteam: 'Aviyonik', status: 'not_started', evidence_url: '', notes: '', sort_order: 2 },
-    { id: 'e1111111-1111-4111-8111-111111111107', gate_code: 'ahr', title: 'Tam roket mekanik entegrasyon provası', subteam: 'Yapısal', status: 'not_started', evidence_url: '', notes: '', sort_order: 1 },
-    { id: 'e1111111-1111-4111-8111-111111111108', gate_code: 'field', title: 'Emniyet pinleri ve kurtarma devresi süreklilik kontrolü', subteam: 'Aviyonik', status: 'not_started', evidence_url: '', notes: '', sort_order: 1 },
+    { id: 'e1111111-1111-4111-8111-111111111102', gate_code: 'otr', title: 'OpenRocket irtifa ve stabilite (1.5–2 cal) simülasyonu', subteam: 'Simülasyon', status: 'in_progress', evidence_url: '', notes: 'Kanatçık geometrisi optimize ediliyor.', sort_order: 2 },
+    { id: 'e1111111-1111-4111-8111-111111111103', gate_code: 'otr', title: 'Çift kademeli kurtarma ve ayrılma senaryosu', subteam: 'Özgün Ayrılma', status: 'not_started', evidence_url: '', notes: '', sort_order: 3 },
+    { id: 'e1111111-1111-4111-8111-111111111104', gate_code: 'otr', title: 'Aviyonik blok diyagram ve link bütçesi özeti', subteam: 'Haberleşme', status: 'in_progress', evidence_url: '', notes: '', sort_order: 4 },
+    { id: 'e1111111-1111-4111-8111-111111111105', gate_code: 'ktr', title: 'ANSYS / SolidWorks mukavemet ve burkulma analizleri', subteam: 'Analiz', status: 'not_started', evidence_url: '', notes: '', sort_order: 1 },
+    { id: 'e1111111-1111-4111-8111-111111111106', gate_code: 'ktr', title: 'Çift yedekli uçuş bilgisayarı PCB şeması ve üretimi', subteam: 'PCB', status: 'not_started', evidence_url: '', notes: '', sort_order: 2 },
+    { id: 'e1111111-1111-4111-8111-111111111107', gate_code: 'ahr', title: 'Tam roket mekanik entegrasyon provası', subteam: 'Çizim', status: 'not_started', evidence_url: '', notes: '', sort_order: 1 },
+    { id: 'e1111111-1111-4111-8111-111111111108', gate_code: 'field', title: 'Emniyet pinleri ve kurtarma devresi süreklilik kontrolü', subteam: 'PCB', status: 'not_started', evidence_url: '', notes: '', sort_order: 1 },
   ];
 
   const bomItems = [
-    { id: 'f1111111-1111-4111-8111-111111111101', subsystem: 'Aviyonik', part_name: 'STM32 + LoRa Uçuş Bilgisayarı PCB', part_type: 'srad', quantity: 2, unit_mass_g: 145, unit_cost_try: 3200, procurement_status: 'planned', revision: 'Rev B', supplier_url: '', notes: 'Yedekli çift kart' },
-    { id: 'f1111111-1111-4111-8111-111111111102', subsystem: 'Yapısal', part_name: 'Karbon Fiber Gövde Borusu (130mm)', part_type: 'srad', quantity: 2, unit_mass_g: 1850, unit_cost_try: 6400, procurement_status: 'ordered', revision: 'Rev A', supplier_url: '', notes: 'Üst + alt gövde' },
-    { id: 'f1111111-1111-4111-8111-111111111103', subsystem: 'Kurtarma', part_name: 'Ana Paraşüt (Ripstop Naylon 2.4m)', part_type: 'cots', quantity: 1, unit_mass_g: 620, unit_cost_try: 4100, procurement_status: 'received', revision: 'Rev A', supplier_url: '', notes: 'İniş hızı 6.2 m/s' },
-    { id: 'f1111111-1111-4111-8111-111111111104', subsystem: 'İtki', part_name: '6061-T6 Alüminyum Motor Yuvası & Tutucu', part_type: 'srad', quantity: 1, unit_mass_g: 410, unit_cost_try: 2250, procurement_status: 'manufactured', revision: 'Rev A', supplier_url: '', notes: 'CNC işleme tamam' },
+    { id: 'f1111111-1111-4111-8111-111111111101', subsystem: 'PCB', part_name: 'STM32 + LoRa Uçuş Bilgisayarı PCB', part_type: 'srad', quantity: 2, unit_mass_g: 145, unit_cost_try: 3200, procurement_status: 'planned', revision: 'Rev B', supplier_url: '', notes: 'Yedekli çift kart' },
+    { id: 'f1111111-1111-4111-8111-111111111102', subsystem: 'Çizim', part_name: 'Karbon Fiber Gövde Borusu (130mm)', part_type: 'srad', quantity: 2, unit_mass_g: 1850, unit_cost_try: 6400, procurement_status: 'ordered', revision: 'Rev A', supplier_url: '', notes: 'Üst + alt gövde' },
+    { id: 'f1111111-1111-4111-8111-111111111103', subsystem: 'Özgün Ayrılma', part_name: 'Ana Paraşüt (Ripstop Naylon 2.4m)', part_type: 'cots', quantity: 1, unit_mass_g: 620, unit_cost_try: 4100, procurement_status: 'received', revision: 'Rev A', supplier_url: '', notes: 'İniş hızı 6.2 m/s' },
+    { id: 'f1111111-1111-4111-8111-111111111104', subsystem: 'Çizim', part_name: '6061-T6 Alüminyum Motor Yuvası & Tutucu', part_type: 'srad', quantity: 1, unit_mass_g: 410, unit_cost_try: 2250, procurement_status: 'manufactured', revision: 'Rev A', supplier_url: '', notes: 'CNC işleme tamam' },
   ];
 
   const testLogs = [
-    { id: 'f2222222-2222-4222-8222-222222222201', title: 'LoRa 868 MHz Açık Alan Menzil Testi', subsystem: 'Aviyonik', test_date: '2026-12-03', result: 'passed', summary: '3.2 km görüş hattında paket kaybı %1.2 altında doğrulandı.', evidence_url: '' },
-    { id: 'f2222222-2222-4222-8222-222222222202', title: 'Soğuk Gaz Ayrılma Mekanizması İlk Denemesi', subsystem: 'Kurtarma', test_date: '2026-12-14', result: 'planned', summary: 'CO2 tüpü ile burun konisi ayrılma kuvveti ölçülecek.', evidence_url: '' },
+    { id: 'f2222222-2222-4222-8222-222222222201', title: 'LoRa 868 MHz Açık Alan Menzil Testi', subsystem: 'Haberleşme', test_date: '2026-12-03', result: 'passed', summary: '3.2 km görüş hattında paket kaybı %1.2 altında doğrulandı.', evidence_url: '' },
+    { id: 'f2222222-2222-4222-8222-222222222202', title: 'Soğuk Gaz Ayrılma Mekanizması İlk Denemesi', subsystem: 'Özgün Ayrılma', test_date: '2026-12-14', result: 'planned', summary: 'CO2 tüpü ile burun konisi ayrılma kuvveti ölçülecek.', evidence_url: '' },
   ];
 
   const riskItems = [
-    { id: 'f3333333-3333-4333-8333-333333333301', title: 'Yüksek İrtifada Telemetri Anten Polarizasyon Kaybı', subsystem: 'Aviyonik', likelihood: 3, impact: 4, mitigation: 'Gövde içi fiberglass pencere + yer istasyonunda dairesel polarizasyonlu yagi anten.', status: 'mitigated' },
-    { id: 'f3333333-3333-4333-8333-333333333302', title: 'Ayrılma Anında Şok Kordonu Sürtünme Hasarı', subsystem: 'Kurtarma', likelihood: 2, impact: 5, mitigation: 'Gövde ağzında Kevlar koruyucu kılıf ve alüminyum dudak pahı uygulaması.', status: 'open' },
+    { id: 'f3333333-3333-4333-8333-333333333301', title: 'Yüksek İrtifada Telemetri Anten Polarizasyon Kaybı', subsystem: 'Haberleşme', likelihood: 3, impact: 4, mitigation: 'Gövde içi fiberglass pencere + yer istasyonunda dairesel polarizasyonlu yagi anten.', status: 'mitigated' },
+    { id: 'f3333333-3333-4333-8333-333333333302', title: 'Ayrılma Anında Şok Kordonu Sürtünme Hasarı', subsystem: 'Özgün Ayrılma', likelihood: 2, impact: 5, mitigation: 'Gövde ağzında Kevlar koruyucu kılıf ve alüminyum dudak pahı uygulaması.', status: 'open' },
+  ];
+
+  const driveDocuments = [
+    {
+      id: 'd1111111-1111-4111-8111-111111111101',
+      title: 'TEKNOFEST-2026 Roket Yarışması Şartnamesi',
+      description: 'Ana yarışma teknik şartnamesi, kategori kuralları, güvenlik isterleri ve değerlendirme ölçütleri.',
+      folder_path: '02 - Şartnameler ve Raporlar / Şartname',
+      category: 'spec',
+      drive_file_id: '',
+      drive_url: '/api/local/preview/sartname',
+      mime_type: 'application/pdf',
+      file_size_bytes: 3040870,
+      gate_tags: ['otr', 'ktr', 'ahr', 'field'],
+      subteam_scope: 'Tüm Takım',
+      pinned: true,
+      sort_order: 1,
+    },
+    {
+      id: 'd1111111-1111-4111-8111-111111111102',
+      title: 'TEKNOFEST-2026 A2/A3 AHR Rapor Şablonu',
+      description: 'ÖTR, KTR ve AHR rapor hazırlıklarında kullanılacak resmi TEKNOFEST şablonu.',
+      folder_path: '02 - Şartnameler ve Raporlar / Rapor Şablonları',
+      category: 'template',
+      drive_file_id: '',
+      drive_url: '/api/local/preview/ahr-sablon',
+      mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      file_size_bytes: 133066,
+      gate_tags: ['otr', 'ktr', 'ahr'],
+      subteam_scope: 'Tüm Takım',
+      pinned: true,
+      sort_order: 5,
+    },
+    {
+      id: 'd1111111-1111-4111-8111-111111111103',
+      title: 'Adana Gençlik KTR Raporu (Referans)',
+      description: 'Geçmiş yıl referans Kritik Tasarım Raporu (KTR) örneği.',
+      folder_path: '03 - Eğitim ve Kaynaklar / Geçmiş Takım Raporları',
+      category: 'past_report',
+      drive_file_id: '',
+      drive_url: '/api/local/preview/ornek-ktr',
+      mime_type: 'application/pdf',
+      file_size_bytes: 9949196,
+      gate_tags: ['otr', 'ktr', 'ahr'],
+      subteam_scope: 'Tüm Takım',
+      pinned: true,
+      sort_order: 10,
+    },
+    {
+      id: 'd1111111-1111-4111-8111-111111111104',
+      title: 'EK-2 Hakem Altimetresi',
+      description: 'Yarışma şartnamesi EK-2: Hakem altimetresi mekanik ve elektriksel yerleşim kuralları.',
+      folder_path: '02 - Şartnameler ve Raporlar / Ekler',
+      category: 'annex',
+      drive_file_id: '',
+      drive_url: '/api/local/preview/ek-2-altimetre',
+      mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      file_size_bytes: 213712,
+      gate_tags: ['otr', 'ktr', 'ahr'],
+      subteam_scope: 'PCB',
+      pinned: false,
+      sort_order: 22,
+    },
+    {
+      id: 'd1111111-1111-4111-8111-111111111105',
+      title: 'EK-8 Yarışma Alanında Uyulması Gereken Kurallar',
+      description: 'Yarışma şartnamesi EK-8: Atış alanı ve saha emniyet kuralları.',
+      folder_path: '02 - Şartnameler ve Raporlar / Ekler',
+      category: 'annex',
+      drive_file_id: '',
+      drive_url: '/api/local/preview/ek-8-saha',
+      mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      file_size_bytes: 224806,
+      gate_tags: ['ahr', 'field'],
+      subteam_scope: 'Tüm Takım',
+      pinned: false,
+      sort_order: 28,
+    },
+    {
+      id: 'd1111111-1111-4111-8111-111111111106',
+      title: 'Organizasyon Şeması',
+      description: 'Takım alt ekipleri ve görev dağılımı organizasyon şeması.',
+      folder_path: '01 - Genel Bilgilendirme',
+      category: 'general',
+      drive_file_id: '',
+      drive_url: '/api/local/preview/org-semasi.svg',
+      mime_type: 'image/svg+xml',
+      file_size_bytes: 215552,
+      gate_tags: [],
+      subteam_scope: 'Tüm Takım',
+      pinned: false,
+      sort_order: 42,
+    },
+    {
+      id: 'd1111111-1111-4111-8111-111111111107',
+      title: 'Hafta 1 Görevlendirme Bülteni',
+      description: '30 Kasım – 6 Aralık haftalık görevlendirme ve çalışma bülteni PDF arşivi.',
+      folder_path: '04 - Haftalık Görevlendirmeler / Hafta 1',
+      category: 'weekly',
+      drive_file_id: '',
+      drive_url: '/api/local/preview/hafta-01',
+      mime_type: 'application/pdf',
+      file_size_bytes: 3355443,
+      gate_tags: [],
+      subteam_scope: 'Tüm Takım',
+      pinned: false,
+      sort_order: 70,
+    },
+    {
+      id: 'd1111111-1111-4111-8111-111111111108',
+      title: 'Aerotech Motorları Teknik Bilgiler ve OpenRocket (.zip)',
+      description: 'Resmi Aerotech motor eğrileri, boyut verileri ve OpenRocket paketi.',
+      folder_path: '02 - Şartnameler ve Raporlar / Ekler',
+      category: 'annex',
+      drive_file_id: '',
+      drive_url: '/api/local/preview/aerotech-paket.zip',
+      mime_type: 'application/x-zip-compressed',
+      file_size_bytes: 2041371,
+      gate_tags: ['otr', 'ktr'],
+      subteam_scope: 'Simülasyon',
+      pinned: false,
+      sort_order: 35,
+    },
   ];
 
   const inboxEvents = [
@@ -437,6 +562,7 @@ function createSeedState(sandboxConfig) {
     bomItems,
     testLogs,
     riskItems,
+    driveDocuments,
     onboardingProgress: new Map(), // memberId -> Set(stepKey)
     sessions: new Map(),
     driveTokens: new Map([
@@ -485,8 +611,8 @@ export async function createLocalPortalServer(options = {}) {
   const db = createSeedState(sandboxConfig);
 
   const personaCatalog = [
-    { key: 'caner', memberId: db.members[0].id, simToken: 'sim_drive_token_caner', label: 'Caner (Üye)', note: 'Aviyonik · Görevlerim ve teslim yükleme' },
-    { key: 'uye2', memberId: db.members[1].id, simToken: 'sim_drive_token_uye2', label: 'Deniz (2. Üye)', note: 'İtki · Kişisel görev/teslim yalıtımı' },
+    { key: 'caner', memberId: db.members[0].id, simToken: 'sim_drive_token_caner', label: 'Caner (Üye)', note: 'Analiz · Görevlerim ve teslim yükleme' },
+    { key: 'uye2', memberId: db.members[1].id, simToken: 'sim_drive_token_uye2', label: 'Deniz (2. Üye)', note: 'PCB · Kişisel görev/teslim yalıtımı' },
     { key: 'kaptan', memberId: db.members[2].id, simToken: 'sim_drive_token_kaptan', label: 'Takım Kaptanı', note: 'Genel Bakış, görev atama, inceleme, üye onayı' },
     { key: 'onaysiz', memberId: db.members[3].id, simToken: '', label: 'Onaysız Hesap', note: 'Bekleyen hesap · Ortak ve özel alan erişim engeli' },
     { key: 'pasif', memberId: db.members[4].id, simToken: '', label: 'Pasif Hesap', note: 'Erişimi kaldırılmış hesap' },
@@ -1641,6 +1767,159 @@ export async function createLocalPortalServer(options = {}) {
         const idx = db.riskItems.findIndex((r) => r.id === id);
         if (idx >= 0) db.riskItems.splice(idx, 1);
         sendJson(res, 204, null);
+        return;
+      }
+
+      // 8g. Drive Belgeleri Deposu (Aktif üyeler okur, yalnızca kaptan ekler/düzenler/siler)
+      if (pathname === '/api/documents' && req.method === 'GET') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const sorted = [...db.driveDocuments].sort(
+          (a, b) => Number(b.pinned) - Number(a.pinned)
+            || Number(a.sort_order ?? 100) - Number(b.sort_order ?? 100)
+            || String(a.title).localeCompare(String(b.title), 'tr'),
+        );
+        sendJson(res, 200, { documents: sorted });
+        return;
+      }
+
+      if (pathname === '/api/documents' && req.method === 'POST') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const body = await readJsonBody(req);
+        if (!body.title?.trim() || !body.driveUrl?.trim()) {
+          sendJson(res, 400, { error: 'Belge başlığı ve Drive bağlantısı zorunludur.' });
+          return;
+        }
+        const doc = {
+          id: crypto.randomUUID(),
+          title: body.title.trim(),
+          description: String(body.description || '').trim(),
+          folder_path: String(body.folderPath || 'Genel').trim(),
+          category: body.category || 'other',
+          drive_file_id: body.driveFileId?.trim() || null,
+          drive_url: body.driveUrl.trim(),
+          mime_type: String(body.mimeType || 'application/pdf').trim(),
+          file_size_bytes: Math.max(0, Number(body.fileSizeBytes || 0)),
+          gate_tags: Array.isArray(body.gateTags) ? body.gateTags : [],
+          subteam_scope: String(body.subteamScope || 'Tüm Takım').trim(),
+          pinned: Boolean(body.pinned),
+          sort_order: Number(body.sortOrder ?? 100),
+        };
+        db.driveDocuments.push(doc);
+        sendJson(res, 201, { document: doc });
+        return;
+      }
+
+      if (pathname.startsWith('/api/documents/') && req.method === 'PATCH') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const id = decodeURIComponent(pathname.slice('/api/documents/'.length));
+        const existing = db.driveDocuments.find((d) => d.id === id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Belge bulunamadı.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (body.title) existing.title = body.title.trim();
+        if (body.description !== undefined) existing.description = String(body.description || '').trim();
+        if (body.folderPath !== undefined) existing.folder_path = String(body.folderPath || 'Genel').trim();
+        if (body.category) existing.category = body.category;
+        if (body.driveFileId !== undefined) existing.drive_file_id = body.driveFileId?.trim() || null;
+        if (body.driveUrl) existing.drive_url = body.driveUrl.trim();
+        if (body.mimeType) existing.mime_type = body.mimeType.trim();
+        if (body.fileSizeBytes !== undefined) existing.file_size_bytes = Math.max(0, Number(body.fileSizeBytes || 0));
+        if (Array.isArray(body.gateTags)) existing.gate_tags = body.gateTags;
+        if (body.subteamScope !== undefined) existing.subteam_scope = String(body.subteamScope || 'Tüm Takım').trim();
+        if (body.pinned !== undefined) existing.pinned = Boolean(body.pinned);
+        if (body.sortOrder !== undefined) existing.sort_order = Number(body.sortOrder);
+        sendJson(res, 200, { document: existing });
+        return;
+      }
+
+      if (pathname.startsWith('/api/documents/') && req.method === 'DELETE') {
+        const auth = requireActiveCaptain(req, res);
+        if (!auth) return;
+        const id = decodeURIComponent(pathname.slice('/api/documents/'.length));
+        const idx = db.driveDocuments.findIndex((d) => d.id === id);
+        if (idx < 0) {
+          sendJson(res, 404, { error: 'Belge bulunamadı.' });
+          return;
+        }
+        db.driveDocuments.splice(idx, 1);
+        sendJson(res, 204, null);
+        return;
+      }
+
+      // 8h. Yerel doğrulama belge önizleme uç noktası
+      if (pathname.startsWith('/api/local/preview/') && req.method === 'GET') {
+        const slug = decodeURIComponent(pathname.slice('/api/local/preview/'.length));
+        if (slug.endsWith('.svg')) {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" width="720" height="420">
+  <rect width="720" height="420" rx="18" fill="#f7f7f7"/>
+  <rect x="230" y="28" width="260" height="54" rx="14" fill="#58cc02"/>
+  <text x="360" y="60" font-family="system-ui, sans-serif" font-size="17" font-weight="800" fill="#ffffff" text-anchor="middle">CORE Roket 2027 · Takım Kaptanı</text>
+  <path d="M360 82 V116 M108 116 H612 M108 116 V142 M276 116 V142 M444 116 V142 M612 116 V142" stroke="#cecece" stroke-width="3" fill="none"/>
+  <rect x="40" y="142" width="136" height="54" rx="12" fill="#ddf4ff" stroke="#84d8ff" stroke-width="2"/>
+  <text x="108" y="174" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#1899d6" text-anchor="middle">PCB</text>
+  <rect x="208" y="142" width="136" height="54" rx="12" fill="#eef2ff" stroke="#a5b4fc" stroke-width="2"/>
+  <text x="276" y="174" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#4338ca" text-anchor="middle">Arayüz</text>
+  <rect x="376" y="142" width="136" height="54" rx="12" fill="#fff5d6" stroke="#ffd966" stroke-width="2"/>
+  <text x="444" y="174" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#b26e00" text-anchor="middle">Analiz</text>
+  <rect x="544" y="142" width="136" height="54" rx="12" fill="#ffffff" stroke="#cecece" stroke-width="2"/>
+  <text x="612" y="174" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#3c3c3c" text-anchor="middle">Çizim</text>
+  <rect x="40" y="218" width="136" height="54" rx="12" fill="#e9f9d8" stroke="#a6e26f" stroke-width="2"/>
+  <text x="108" y="250" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#46a302" text-anchor="middle">Özgün Ayrılma</text>
+  <rect x="208" y="218" width="136" height="54" rx="12" fill="#ddf4ff" stroke="#84d8ff" stroke-width="2"/>
+  <text x="276" y="250" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#1899d6" text-anchor="middle">Simülasyon</text>
+  <rect x="376" y="218" width="136" height="54" rx="12" fill="#ddf4ff" stroke="#84d8ff" stroke-width="2"/>
+  <text x="444" y="250" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#1899d6" text-anchor="middle">Haberleşme</text>
+  <rect x="544" y="218" width="136" height="54" rx="12" fill="#fff5d6" stroke="#ffd966" stroke-width="2"/>
+  <text x="612" y="250" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#b26e00" text-anchor="middle">Bilimsel Görev</text>
+  <text x="360" y="346" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#6f6f6f" text-anchor="middle">Yerel Önizleme · CORE Roket 2027 Takım Organizasyon Şeması</text>
+</svg>`;
+          res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8' });
+          res.end(svg);
+          return;
+        }
+        if (slug.endsWith('.zip')) {
+          res.writeHead(200, {
+            'Content-Type': 'application/zip',
+            'Content-Disposition': `attachment; filename="${slug.replace(/[^A-Za-z0-9._-]/g, '_')}"`,
+          });
+          res.end(Buffer.from('PK\x05\x06' + '\x00'.repeat(18), 'latin1'));
+          return;
+        }
+        const matched = db.driveDocuments.find((d) => String(d.drive_url).endsWith(`/${slug}`));
+        const docTitle = matched?.title || `Belge Önizleme: ${slug}`;
+        const docDesc = matched?.description || 'CORE Roket 2027 yerel doğrulama belge önizlemesi.';
+        const docFolder = matched?.folder_path || 'Drive';
+        const html = `<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><title>${docTitle}</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 28px; background: #f7f7f7; color: #3c3c3c; line-height: 1.6; }
+  .sheet { max-width: 720px; margin: 0 auto; background: #fff; border: 2px solid #e5e5e5; border-radius: 16px; padding: 28px; }
+  .tag { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #ddf4ff; color: #1899d6; font-size: 12px; font-weight: 800; }
+  h1 { margin: 12px 0 8px; font-size: 22px; }
+  p { color: #555; }
+  .box { margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: #f7f7f7; border-left: 4px solid #58cc02; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <span class="tag">${docFolder}</span>
+    <h1>${docTitle}</h1>
+    <p>${docDesc}</p>
+    <div class="box">
+      <strong>Yerel Doğrulama Önizlemesi</strong>
+      <p style="margin:6px 0 0;">Üretim ortamında bu alan doğrudan Google Drive önizleme akışını (PDF, DOCX, E-Tablo, Görsel veya Klasör) site içindeki sağ zarf veya tam ekran panelde gösterir.</p>
+    </div>
+  </div>
+</body>
+</html>`;
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(html);
         return;
       }
 
