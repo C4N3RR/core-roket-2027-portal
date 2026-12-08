@@ -16,6 +16,143 @@ export const CATEGORY_LABELS = Object.fromEntries(
   SHARED_CATEGORIES.filter((c) => c.id !== 'all').map((c) => [c.id, c.label]),
 );
 
+export const DOC_CATEGORIES = [
+  { id: 'all', label: 'Tümü' },
+  { id: 'spec', label: 'Şartname' },
+  { id: 'annex', label: 'Ekler (EK-1..14)' },
+  { id: 'template', label: 'Rapor Şablonları' },
+  { id: 'past_report', label: 'Geçmiş Raporlar' },
+  { id: 'training', label: 'Eğitim & Kaynaklar' },
+  { id: 'general', label: 'Genel Bilgilendirme' },
+  { id: 'weekly', label: 'Haftalık Arşiv' },
+  { id: 'sponsor', label: 'Sponsorluk & Tanıtım' },
+  { id: 'feedback', label: 'Geri Bildirim' },
+  { id: 'other', label: 'Diğer' },
+];
+
+export const DOC_CATEGORY_LABELS = Object.fromEntries(
+  DOC_CATEGORIES.filter((c) => c.id !== 'all').map((c) => [c.id, c.label]),
+);
+
+export function extractDriveResourceInfo(rawUrl) {
+  const url = String(rawUrl ?? '').trim();
+  if (!url) {
+    return { driveFileId: '', resourceType: 'unknown', guessedMimeType: 'application/pdf', canonicalUrl: '' };
+  }
+
+  const folderMatch = /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{8,})/i.exec(url);
+  if (folderMatch) {
+    const id = folderMatch[1];
+    return {
+      driveFileId: id,
+      resourceType: 'drive_folder',
+      guessedMimeType: 'application/vnd.google-apps.folder',
+      canonicalUrl: `https://drive.google.com/drive/folders/${id}`,
+    };
+  }
+
+  const docMatch = /docs\.google\.com\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{8,})/i.exec(url);
+  if (docMatch) {
+    const id = docMatch[1];
+    return {
+      driveFileId: id,
+      resourceType: 'google_doc',
+      guessedMimeType: 'application/vnd.google-apps.document',
+      canonicalUrl: `https://docs.google.com/document/d/${id}/edit`,
+    };
+  }
+
+  const sheetMatch = /docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{8,})/i.exec(url);
+  if (sheetMatch) {
+    const id = sheetMatch[1];
+    return {
+      driveFileId: id,
+      resourceType: 'google_sheet',
+      guessedMimeType: 'application/vnd.google-apps.spreadsheet',
+      canonicalUrl: `https://docs.google.com/spreadsheets/d/${id}/edit`,
+    };
+  }
+
+  const slideMatch = /docs\.google\.com\/presentation\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{8,})/i.exec(url);
+  if (slideMatch) {
+    const id = slideMatch[1];
+    return {
+      driveFileId: id,
+      resourceType: 'google_slide',
+      guessedMimeType: 'application/vnd.google-apps.presentation',
+      canonicalUrl: `https://docs.google.com/presentation/d/${id}/edit`,
+    };
+  }
+
+  const fileMatch = /drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{8,})/i.exec(url);
+  if (fileMatch) {
+    const id = fileMatch[1];
+    return {
+      driveFileId: id,
+      resourceType: 'drive_file',
+      guessedMimeType: 'application/pdf',
+      canonicalUrl: `https://drive.google.com/file/d/${id}/view`,
+    };
+  }
+
+  const openMatch = /drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([A-Za-z0-9_-]{8,})/i.exec(url);
+  if (openMatch) {
+    const id = openMatch[1];
+    return {
+      driveFileId: id,
+      resourceType: 'drive_file',
+      guessedMimeType: 'application/pdf',
+      canonicalUrl: `https://drive.google.com/file/d/${id}/view`,
+    };
+  }
+
+  const lower = url.toLowerCase();
+  let guessedMimeType = 'application/pdf';
+  if (/\.docx(\?|$)/i.test(lower)) guessedMimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  else if (/\.xlsx(\?|$)/i.test(lower)) guessedMimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  else if (/\.pptx(\?|$)/i.test(lower)) guessedMimeType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  else if (/\.(png|jpg|jpeg|webp|gif|svg)(\?|$)/i.test(lower)) guessedMimeType = 'image/png';
+  else if (/\.zip(\?|$)/i.test(lower)) guessedMimeType = 'application/x-zip-compressed';
+  else if (/\.(mp4|webm|mov)(\?|$)/i.test(lower)) guessedMimeType = 'video/mp4';
+
+  return {
+    driveFileId: '',
+    resourceType: 'external',
+    guessedMimeType,
+    canonicalUrl: url,
+  };
+}
+
+export function getFileTypeBadge(mimeType = '', url = '') {
+  const m = String(mimeType || '').toLowerCase();
+  const u = String(url || '').toLowerCase();
+  if (m === 'application/vnd.google-apps.folder' || u.includes('/drive/folders/')) {
+    return { label: 'KLASÖR', tone: 'folder', iconName: 'folderOpen' };
+  }
+  if (m === 'application/vnd.google-apps.spreadsheet' || m.includes('spreadsheet') || /\.(xlsx|xls|csv)(\?|$)/.test(u)) {
+    return { label: 'E-TABLO', tone: 'sheet', iconName: 'table' };
+  }
+  if (m === 'application/vnd.google-apps.presentation' || m.includes('presentation') || /\.(pptx|ppt)(\?|$)/.test(u)) {
+    return { label: 'SUNUM', tone: 'slide', iconName: 'fileText' };
+  }
+  if (m.includes('wordprocessingml') || m === 'application/msword' || m === 'application/vnd.google-apps.document' || /\.(docx|doc)(\?|$)/.test(u)) {
+    return { label: 'DOCX', tone: 'doc', iconName: 'fileText' };
+  }
+  if (m.startsWith('image/') || /\.(png|jpg|jpeg|webp|gif|svg)(\?|$)/.test(u)) {
+    return { label: 'GÖRSEL', tone: 'image', iconName: 'image' };
+  }
+  if (m.startsWith('video/') || /\.(mp4|webm|mov)(\?|$)/.test(u)) {
+    return { label: 'VİDEO', tone: 'video', iconName: 'video' };
+  }
+  if (m.includes('zip') || m.includes('compressed') || m.includes('tar') || /\.(zip|rar|7z|ork|step|stl)(\?|$)/.test(u)) {
+    return { label: 'ZIP', tone: 'archive', iconName: 'archive' };
+  }
+  if (m === 'application/pdf' || /\.pdf(\?|$)/.test(u)) {
+    return { label: 'PDF', tone: 'pdf', iconName: 'fileText' };
+  }
+  return { label: 'BELGE', tone: 'other', iconName: 'fileText' };
+}
+
 export const PRIORITY_META = {
   high: { code: 'high', label: 'Yüksek', tone: 'high' },
   normal: { code: 'normal', label: 'Normal', tone: 'normal' },
@@ -24,13 +161,15 @@ export const PRIORITY_META = {
 
 export const SUBTEAM_OPTIONS = [
   'Genel',
-  'Aviyonik',
-  'İtki',
-  'Yapısal',
-  'Kurtarma',
-  'Aerodinamik',
-  'Faydalı Yük',
   'Yönetim',
+  'PCB',
+  'Arayüz',
+  'Analiz',
+  'Çizim',
+  'Özgün Ayrılma',
+  'Simülasyon',
+  'Haberleşme',
+  'Bilimsel Görev',
 ];
 
 export function computeTaskStatus(task, submission, todayIso = new Date().toISOString().slice(0, 10)) {
@@ -113,11 +252,14 @@ export function getInitials(name) {
 
 export function getSubteamTone(subteam) {
   const key = String(subteam ?? '').toLowerCase();
-  if (key.includes('aviyonik')) return 'teal';
-  if (key.includes('itki')) return 'amber';
-  if (key.includes('yapısal')) return 'slate';
-  if (key.includes('kurtarma')) return 'emerald';
-  if (key.includes('aero')) return 'sky';
+  if (key.includes('pcb') || key.includes('aviyonik')) return 'teal';
+  if (key.includes('haberleşme')) return 'sky';
+  if (key.includes('arayüz')) return 'indigo';
+  if (key.includes('analiz') || key.includes('itki')) return 'amber';
+  if (key.includes('çizim') || key.includes('yapısal')) return 'slate';
+  if (key.includes('ayrılma') || key.includes('kurtarma')) return 'emerald';
+  if (key.includes('simülasyon') || key.includes('aero')) return 'sky';
+  if (key.includes('bilimsel') || key.includes('faydalı')) return 'amber';
   if (key.includes('yönetim')) return 'indigo';
   return 'neutral';
 }
