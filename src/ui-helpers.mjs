@@ -30,6 +30,16 @@ export const DOC_CATEGORIES = [
   { id: 'other', label: 'Diğer' },
 ];
 
+export const DRIVE_ROOT_FOLDERS = [
+  '01 - Genel Bilgilendirme',
+  '02 - Şartnameler ve Raporlar',
+  '03 - Eğitim ve Kaynaklar',
+  '04 - Haftalık Görevlendirmeler',
+  '05 - Alt Ekip Çalışma Alanları',
+  '06 - Kişisel Görev Teslimleri',
+  '07 - Takım İçi Geri Bildirim',
+];
+
 export const DOC_CATEGORY_LABELS = Object.fromEntries(
   DOC_CATEGORIES.filter((c) => c.id !== 'all').map((c) => [c.id, c.label]),
 );
@@ -574,4 +584,179 @@ export function buildBomCsv(items = []) {
     );
   }
   return `\uFEFF${lines.join('\r\n')}\r\n`;
+}
+
+export function sortDriveDocuments(docs = []) {
+  return [...docs].sort(
+    (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+      || Number(a.sortOrder ?? 100) - Number(b.sortOrder ?? 100)
+      || String(a.title || '').localeCompare(String(b.title || ''), 'tr', { numeric: true }),
+  );
+}
+
+export function parseFolderSegments(folderPath = '') {
+  const segments = String(folderPath || '')
+    .split('/')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return segments.length ? segments : ['Genel'];
+}
+
+export function buildDocumentFolderTree(docs = [], { baseFolders = [] } = {}) {
+  const byPath = new Map();
+  const roots = [];
+
+  function ensureFolderSegments(segments) {
+    let currentList = roots;
+    let currentPath = '';
+    let targetNode = null;
+
+    segments.forEach((seg, idx) => {
+      currentPath = idx === 0 ? seg : `${currentPath} / ${seg}`;
+      let node = byPath.get(currentPath);
+      if (!node) {
+        node = {
+          path: currentPath,
+          name: seg,
+          depth: idx,
+          directDocs: [],
+          children: [],
+          totalCount: 0,
+        };
+        byPath.set(currentPath, node);
+        currentList.push(node);
+      }
+      targetNode = node;
+      currentList = node.children;
+    });
+
+    return targetNode;
+  }
+
+  for (const basePath of baseFolders) {
+    const clean = String(basePath || '').trim();
+    if (!clean) continue;
+    ensureFolderSegments(parseFolderSegments(clean));
+  }
+
+  for (const doc of docs) {
+    const targetNode = ensureFolderSegments(parseFolderSegments(doc.folderPath));
+    if (targetNode) {
+      targetNode.directDocs.push(doc);
+    }
+  }
+
+  function finalizeNode(node) {
+    node.directDocs = sortDriveDocuments(node.directDocs);
+    node.children.sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
+    let sum = node.directDocs.length;
+    for (const child of node.children) {
+      sum += finalizeNode(child);
+    }
+    node.totalCount = sum;
+    return sum;
+  }
+
+  roots.sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
+  for (const r of roots) {
+    finalizeNode(r);
+  }
+
+  return { roots, byPath };
+}
+
+export function collectNodeDocs(node) {
+  if (!node) return [];
+  const acc = [...node.directDocs];
+  for (const child of node.children) {
+    acc.push(...collectNodeDocs(child));
+  }
+  return sortDriveDocuments(acc);
+}
+
+export function filterDocumentsBySelection(
+  docs = [],
+  { selectedFolder = '__root__', gateFilter = 'all', query = '', baseFolders = [] } = {},
+) {
+  const q = String(query || '').trim().toLowerCase();
+  const gate = gateFilter || 'all';
+
+  const scopedDocs = docs.filter((d) => {
+    if (gate !== 'all' && !(d.gateTags || []).includes(gate)) return false;
+    if (!q) return true;
+    const hay = [
+      d.title,
+      d.description,
+      d.folderPath,
+      d.subteamScope,
+      DOC_CATEGORY_LABELS[d.category] || '',
+      ...(d.gateTags || []),
+    ]
+      .join(' ')
+      .toLowerCase();
+    return hay.includes(q);
+  });
+
+  const isSearching = Boolean(q) || gate !== 'all';
+  const tree = buildDocumentFolderTree(scopedDocs, {
+    baseFolders: isSearching ? [] : baseFolders,
+  });
+
+  if (isSearching) {
+    return {
+      scopedDocs,
+      tree,
+      isSearching: true,
+      activeNode: null,
+      subfolders: [],
+      visibleDocs: sortDriveDocuments(scopedDocs),
+    };
+  }
+
+  if (selectedFolder === '__pinned__') {
+    return {
+      scopedDocs,
+      tree,
+      isSearching: false,
+      activeNode: null,
+      subfolders: [],
+      visibleDocs: sortDriveDocuments(scopedDocs.filter((d) => d.pinned)),
+    };
+  }
+
+  if (selectedFolder === '__all__') {
+    return {
+      scopedDocs,
+      tree,
+      isSearching: false,
+      activeNode: null,
+      subfolders: [],
+      visibleDocs: sortDriveDocuments(scopedDocs),
+    };
+  }
+
+  if (selectedFolder === '__root__' || !tree.byPath.has(selectedFolder)) {
+    return {
+      scopedDocs,
+      tree,
+      isSearching: false,
+      activeNode: null,
+      subfolders: tree.roots,
+      visibleDocs: sortDriveDocuments(scopedDocs.filter((d) => d.pinned)),
+    };
+  }
+
+  const activeNode = tree.byPath.get(selectedFolder);
+  const visibleDocs = activeNode.directDocs.length > 0
+    ? activeNode.directDocs
+    : collectNodeDocs(activeNode);
+
+  return {
+    scopedDocs,
+    tree,
+    isSearching: false,
+    activeNode,
+    subfolders: activeNode.children,
+    visibleDocs,
+  };
 }
