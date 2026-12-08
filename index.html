@@ -346,6 +346,9 @@
         <!-- TEKNOFEST Yarışma Kapıları (ÖTR / KTR / AHR / Saha) -->
         <section id="gates-view" class="portal-section" aria-label="Yarışma Kapıları" hidden></section>
 
+        <!-- Drive Belgeleri Merkezi Deposu -->
+        <section id="documents-view" class="portal-section" aria-label="Drive Belgeleri" hidden></section>
+
         <!-- Mühendislik Merkezi (BOM / Test / Risk / Oryantasyon) -->
         <section id="engineering-view" class="portal-section" aria-label="Mühendislik Merkezi" hidden></section>
 
@@ -419,7 +422,14 @@
         </section>
       </main>
     </div>
+
+    <!-- Sağ Zarf Belge Önizleme Paneli (Geniş ekranda sabit 3. sütun; tam ekran destekli) -->
+    <aside id="doc-viewer-pane" class="doc-viewer-pane" aria-label="Belge Önizleme Paneli" hidden></aside>
   </div>
+
+  <!-- Dar Ekran Belge Önizleme Arka Planı ve Küçültülmüş Zarf Hapı -->
+  <div id="doc-viewer-mobile-backdrop" class="doc-viewer-mobile-backdrop" hidden></div>
+  <div id="doc-viewer-pill" class="doc-viewer-pill" hidden></div>
 
   <!-- Mobil Alt Gezinme Çubuğu -->
   <nav id="mobile-tabbar" class="mobile-tabbar" aria-label="Mobil alt menü" hidden></nav>
