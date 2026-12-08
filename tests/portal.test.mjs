@@ -2,18 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLocalPortalServer } from '../scripts/local-server.mjs';
 import { LocalApiPortalBackend, SupabasePortalBackend } from '../src/backend.mjs';
+import { resolveDocumentPreview } from '../src/doc-viewer.mjs';
 import {
   clearUploadAttempt,
   uploadTaskDeliverable,
   verifyAssignedFolder,
 } from '../src/drive.mjs';
 import {
+  SUBTEAM_OPTIONS,
   buildMonthGrid,
   computeCountdown,
   computeRiskLevel,
   computeTaskStatus,
   extractDriveFolderId,
+  extractDriveResourceInfo,
   generateTaskCodePrefix,
+  getSubteamTone,
   groupMemberTasks,
 } from '../src/ui-helpers.mjs';
 
@@ -851,4 +855,136 @@ test('Oturum kalıcılığı: localStorage üzerinde saklanır, sekme/yeniden a�
   const ctxExpired = await sb2.getSessionContext();
   assert.equal(ctxExpired.authenticated, false);
   assert.equal(mockLocal.getItem('core_roket_2027_sb_session'), null);
+});
+
+test('Drive belgeleri deposu (yetki/RLS) ve yerel önizleme uç noktası çalışır', async (t) => {
+  const env = await startTestServer();
+  t.after(() => env.close());
+
+  const canerSession = await signInPersona(env.baseUrl, 'caner');
+  const captainSession = await signInPersona(env.baseUrl, 'kaptan');
+  const pendingSession = await signInPersona(env.baseUrl, 'onaysiz');
+  const revokedSession = await signInPersona(env.baseUrl, 'pasif');
+
+  // Onaysız ve pasif hesaplar belge listesini okuyamaz (403)
+  assert.equal((await apiJson(env.baseUrl, '/api/documents', pendingSession)).status, 403);
+  assert.equal((await apiJson(env.baseUrl, '/api/documents', revokedSession)).status, 403);
+
+  // Aktif üye belgeleri okuyabilir
+  const listRes = await apiJson(env.baseUrl, '/api/documents', canerSession);
+  assert.equal(listRes.status, 200);
+  assert.ok(listRes.data.documents.length >= 6);
+  assert.ok(listRes.data.documents.some((d) => (d.gate_tags || []).includes('otr')));
+
+  // Normal üye belge ekleyemez (403)
+  const memberCreate = await apiJson(env.baseUrl, '/api/documents', canerSession, {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Yetkisiz Belge', driveUrl: '/api/local/preview/yetkisiz' }),
+  });
+  assert.equal(memberCreate.status, 403);
+
+  // Kaptan belge ekleyebilir, güncelleyebilir ve silebilir
+  const capCreate = await apiJson(env.baseUrl, '/api/documents', captainSession, {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'KTR Kontrol Listesi',
+      folderPath: '02 - Şartnameler ve Raporlar / Ekler',
+      category: 'annex',
+      driveUrl: '/api/local/preview/ktr-kontrol',
+      mimeType: 'application/pdf',
+      gateTags: ['ktr'],
+      subteamScope: 'Tüm Takım',
+      pinned: false,
+    }),
+  });
+  assert.equal(capCreate.status, 201);
+  const createdId = capCreate.data.document.id;
+
+  const capPatch = await apiJson(env.baseUrl, `/api/documents/${createdId}`, captainSession, {
+    method: 'PATCH',
+    body: JSON.stringify({ title: 'KTR Kontrol Listesi v2' }),
+  });
+  assert.equal(capPatch.status, 200);
+  assert.equal(capPatch.data.document.title, 'KTR Kontrol Listesi v2');
+
+  // Üye silemez (403), kaptan silebilir (204)
+  assert.equal((await apiJson(env.baseUrl, `/api/documents/${createdId}`, canerSession, { method: 'DELETE' })).status, 403);
+  assert.equal((await apiJson(env.baseUrl, `/api/documents/${createdId}`, captainSession, { method: 'DELETE' })).status, 204);
+
+  // Yerel önizleme uç noktası HTML, SVG ve ZIP üretir
+  const htmlRes = await fetch(`${env.baseUrl}/api/local/preview/sartname`);
+  assert.equal(htmlRes.status, 200);
+  assert.match(htmlRes.headers.get('content-type') || '', /text\/html/);
+
+  const svgRes = await fetch(`${env.baseUrl}/api/local/preview/org-semasi.svg`);
+  assert.equal(svgRes.status, 200);
+  assert.match(svgRes.headers.get('content-type') || '', /image\/svg\+xml/);
+});
+
+test('resolveDocumentPreview ve extractDriveResourceInfo tüm dosya biçimlerini güvenli çözer', () => {
+  const driveHost = 'https://drive.google.com';
+  const docsHost = 'https://docs.google.com';
+
+  const fileUrl = `${driveHost}/file/d/SYNTH_FILE_ID_1234/view`;
+  const fileInfo = extractDriveResourceInfo(fileUrl);
+  assert.equal(fileInfo.driveFileId, 'SYNTH_FILE_ID_1234');
+  assert.equal(fileInfo.resourceType, 'drive_file');
+
+  const pFile = resolveDocumentPreview({ title: 'Şartname', driveUrl: fileUrl, mimeType: 'application/pdf' });
+  assert.equal(pFile.kind, 'iframe');
+  assert.equal(pFile.embedUrl, `${driveHost}/file/d/SYNTH_FILE_ID_1234/preview`);
+  assert.equal(pFile.downloadUrl, `${driveHost}/uc?export=download&id=SYNTH_FILE_ID_1234`);
+  assert.equal(pFile.badge.label, 'PDF');
+
+  const folderUrl = `${driveHost}/drive/folders/SYNTH_DIR_ID_1234`;
+  const pFolder = resolveDocumentPreview({ title: 'Galeri', driveUrl: folderUrl });
+  assert.equal(pFolder.kind, 'iframe');
+  assert.equal(pFolder.embedUrl, `${driveHost}/embeddedfolderview?id=SYNTH_DIR_ID_1234#list`);
+  assert.equal(pFolder.badge.label, 'KLASÖR');
+
+  const sheetUrl = `${docsHost}/spreadsheets/d/SYNTH_SHEET_ID_1234/edit`;
+  const pSheet = resolveDocumentPreview({ title: 'Eğitim Tablosu', driveUrl: sheetUrl });
+  assert.equal(pSheet.kind, 'iframe');
+  assert.equal(pSheet.embedUrl, `${docsHost}/spreadsheets/d/SYNTH_SHEET_ID_1234/preview`);
+  assert.equal(pSheet.badge.label, 'E-TABLO');
+
+  const pImage = resolveDocumentPreview({ title: 'Şema', url: '/api/local/preview/org-semasi.svg', mimeType: 'image/svg+xml' });
+  assert.equal(pImage.kind, 'image');
+  assert.equal(pImage.badge.label, 'GÖRSEL');
+
+  const pZip = resolveDocumentPreview({ title: 'Motor Paketi', url: '/api/local/preview/aerotech.zip', mimeType: 'application/x-zip-compressed' });
+  assert.equal(pZip.kind, 'download');
+  assert.equal(pZip.badge.label, 'ZIP');
+
+  const pVideo = resolveDocumentPreview({ title: 'Test Videosu', url: 'https://example.com/test.mp4', mimeType: 'video/mp4' });
+  assert.equal(pVideo.kind, 'video');
+
+  const pDocxExt = resolveDocumentPreview({ title: 'Harici Docx', url: 'https://example.com/rapor.docx' });
+  assert.equal(pDocxExt.kind, 'iframe');
+  assert.ok(pDocxExt.embedUrl.startsWith('https://docs.google.com/gview?embedded=true&url='));
+
+  // Tehlikeli protokol reddedilmeli
+  const pXss = resolveDocumentPreview({ title: 'XSS', url: 'javascript:alert(1)' });
+  assert.equal(pXss.kind, 'invalid');
+});
+
+test('SUBTEAM_OPTIONS organizasyon şemasındaki 8 benzersiz alt ekibi tekilleştirilmiş olarak içerir', () => {
+  const expected = [
+    'Genel',
+    'Yönetim',
+    'PCB',
+    'Arayüz',
+    'Analiz',
+    'Çizim',
+    'Özgün Ayrılma',
+    'Simülasyon',
+    'Haberleşme',
+    'Bilimsel Görev',
+  ];
+  assert.deepEqual(SUBTEAM_OPTIONS, expected);
+  assert.equal(new Set(SUBTEAM_OPTIONS).size, SUBTEAM_OPTIONS.length);
+  assert.equal(SUBTEAM_OPTIONS.filter((s) => s === 'Çizim').length, 1);
+  assert.equal(getSubteamTone('Özgün Ayrılma'), 'emerald');
+  assert.equal(getSubteamTone('PCB'), 'teal');
+  assert.equal(getSubteamTone('Haberleşme'), 'sky');
 });
