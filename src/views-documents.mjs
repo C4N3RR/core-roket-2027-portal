@@ -1,14 +1,18 @@
-// CORE Roket 2027 · Drive Belgeleri Merkezi Deposu Görünümü
+// CORE Roket 2027 · Drive Belgeleri Merkezi Deposu Görünümü (Dosya Ağacı + Gezgin)
 
 import { icon } from './icons.mjs';
 import {
   DOC_CATEGORIES,
   DOC_CATEGORY_LABELS,
+  DRIVE_ROOT_FOLDERS,
   GATE_META,
   SUBTEAM_OPTIONS,
+  buildDocumentFolderTree,
   extractDriveResourceInfo,
+  filterDocumentsBySelection,
   formatBytes,
   getFileTypeBadge,
+  parseFolderSegments,
 } from './ui-helpers.mjs';
 
 function el(tag, className = '', text = '') {
@@ -19,6 +23,113 @@ function el(tag, className = '', text = '') {
 }
 
 const GATE_LABEL_SHORT = Object.fromEntries(GATE_META.map((g) => [g.id, g.shortLabel]));
+
+function expandAncestors(expandedSet, folderPath) {
+  const segs = parseFolderSegments(folderPath);
+  let acc = '';
+  for (let i = 0; i < segs.length; i += 1) {
+    acc = i === 0 ? segs[i] : `${acc} / ${segs[i]}`;
+    expandedSet.add(acc);
+  }
+}
+
+function buildPersonalDeliveryDocs(state) {
+  const items = [];
+  const member = state.context?.member;
+  const isCaptain = member?.role === 'captain';
+  const isSupabase = state.backend?.mode === 'supabase';
+  const tasks = state.tasks || [];
+  const submissions = state.submissions || [];
+
+  if (!isCaptain) {
+    if (member?.driveFolderId && isSupabase) {
+      items.push({
+        id: 'virtual_my_folder',
+        title: `Kişisel Teslim Klasörüm (${member.displayName})`,
+        description: member.driveFolderLabel || 'Kişisel görev teslim Drive klasörün',
+        folderPath: '06 - Kişisel Görev Teslimleri',
+        category: 'other',
+        driveFileId: member.driveFolderId,
+        driveUrl: `https://drive.google.com/drive/folders/${member.driveFolderId}`,
+        mimeType: 'application/vnd.google-apps.folder',
+        fileSizeBytes: 0,
+        gateTags: [],
+        subteamScope: member.subteam || 'Genel',
+        pinned: false,
+        sortOrder: 1,
+        readOnlyVirtual: true,
+      });
+    }
+    for (const sub of submissions) {
+      const task = tasks.find((t) => t.id === sub.taskId);
+      items.push({
+        id: `virtual_sub_${sub.id}`,
+        title: `${sub.fileName} (v${sub.versionNumber || 1})`,
+        description: task ? `${task.taskCode ? `${task.taskCode} · ` : ''}${task.title}` : 'Yüklenen görev teslimi',
+        folderPath: '06 - Kişisel Görev Teslimleri',
+        category: 'other',
+        driveFileId: sub.driveFileId || '',
+        driveUrl: sub.driveWebUrl,
+        mimeType: sub.mimeType || 'application/octet-stream',
+        fileSizeBytes: Number(sub.fileSizeBytes || 0),
+        gateTags: [],
+        subteamScope: member?.subteam || 'Genel',
+        pinned: false,
+        sortOrder: 10,
+        readOnlyVirtual: true,
+      });
+    }
+    return items;
+  }
+
+  const members = state.members || [];
+  const memberMap = new Map(members.map((m) => [m.id, m]));
+
+  for (const m of members) {
+    if (m.status !== 'active' || !m.driveFolderId) continue;
+    if (isSupabase) {
+      items.push({
+        id: `virtual_folder_${m.id}`,
+        title: `${m.displayName} (Kişisel Drive Klasörü)`,
+        description: m.driveFolderLabel || `06 - Kişisel Görev Teslimleri / ${m.displayName}`,
+        folderPath: `06 - Kişisel Görev Teslimleri / ${m.displayName}`,
+        category: 'other',
+        driveFileId: m.driveFolderId,
+        driveUrl: `https://drive.google.com/drive/folders/${m.driveFolderId}`,
+        mimeType: 'application/vnd.google-apps.folder',
+        fileSizeBytes: 0,
+        gateTags: [],
+        subteamScope: m.subteam || 'Genel',
+        pinned: false,
+        sortOrder: 1,
+        readOnlyVirtual: true,
+      });
+    }
+  }
+
+  for (const sub of submissions) {
+    const owner = memberMap.get(sub.memberId);
+    const task = tasks.find((t) => t.id === sub.taskId);
+    items.push({
+      id: `virtual_sub_${sub.id}`,
+      title: `${sub.fileName} (v${sub.versionNumber || 1})`,
+      description: task ? `${task.taskCode ? `${task.taskCode} · ` : ''}${task.title}` : 'Üye teslimi',
+      folderPath: `06 - Kişisel Görev Teslimleri / ${owner?.displayName || 'Üye'}`,
+      category: 'other',
+      driveFileId: sub.driveFileId || '',
+      driveUrl: sub.driveWebUrl,
+      mimeType: sub.mimeType || 'application/octet-stream',
+      fileSizeBytes: Number(sub.fileSizeBytes || 0),
+      gateTags: [],
+      subteamScope: owner?.subteam || 'Genel',
+      pinned: false,
+      sortOrder: 10,
+      readOnlyVirtual: true,
+    });
+  }
+
+  return items;
+}
 
 export function renderDocumentsView({
   container,
@@ -33,47 +144,34 @@ export function renderDocumentsView({
   container.replaceChildren();
   const isCaptain = state.context?.member?.role === 'captain';
   const docs = state.driveDocuments || [];
-  const catFilter = state.docCategory || 'all';
-  const gateFilter = state.docGateFilter || 'all';
-  const query = (state.docSearch || '').trim().toLowerCase();
+  const allDocs = [...docs, ...buildPersonalDeliveryDocs(state)];
 
-  // Başlık
-  const header = el('div', 'section-header');
-  const left = el('div');
-  left.append(
-    el('h1', '', 'Drive Belgeleri'),
-    el(
-      'p',
-      'section-caption',
-      'Şartnameler, EK dokümanları, rapor şablonları, geçmiş takım raporları ve ekip kaynakları — sağ zarfta veya tam ekranda açılır',
-    ),
-  );
-  header.append(left);
-
-  if (isCaptain) {
-    const addBtn = el('button', 'primary-btn');
-    addBtn.type = 'button';
-    addBtn.append(icon('plus', 'ui-icon'), el('span', '', 'Belge ekle'));
-    addBtn.addEventListener('click', () => openDocumentModal(null));
-    header.append(addBtn);
+  if (!(state.docExpandedFolders instanceof Set)) {
+    const initialTree = buildDocumentFolderTree(allDocs, { baseFolders: DRIVE_ROOT_FOLDERS });
+    state.docExpandedFolders = new Set(
+      initialTree.roots.filter((r) => r.children.length > 0).map((r) => r.path),
+    );
   }
-  container.append(header);
 
-  // Arama + Kapı Süzgeci
-  const filterRow = el('div', 'docs-toolbar');
+  // Kompakt Üst Başlık ve Birleşik Araç Çubuğu
+  const headBar = el('div', 'docs-head-bar');
+  const titleWrap = el('div', 'docs-head-title');
+  titleWrap.append(
+    el('h1', '', 'Drive Belgeleri'),
+    el('span', 'meta-pill', `${allDocs.length} belge · ${DRIVE_ROOT_FOLDERS.length} klasör`),
+  );
+
+  const controls = el('div', 'docs-head-controls');
+
   const searchWrap = el('div', 'search-field');
   const searchIcon = el('span', 'search-icon-slot');
   searchIcon.setAttribute('aria-hidden', 'true');
   searchIcon.append(icon('search', 'ui-icon'));
   const searchInput = document.createElement('input');
   searchInput.type = 'search';
-  searchInput.placeholder = 'Belge adı, klasör, EK numarası veya alt ekip ara…';
+  searchInput.placeholder = 'Belge, EK veya klasör ara…';
   searchInput.setAttribute('aria-label', 'Drive belgelerinde ara');
   searchInput.value = state.docSearch || '';
-  searchInput.addEventListener('input', () => {
-    state.docSearch = searchInput.value;
-    renderGridOnly();
-  });
   searchWrap.append(searchIcon, searchInput);
 
   const gateCtrl = el('label', 'filter-control');
@@ -83,167 +181,357 @@ export function renderDocumentsView({
   for (const gm of GATE_META) {
     gateSel.append(new Option(gm.label, gm.id));
   }
-  gateSel.value = gateFilter;
-  gateSel.addEventListener('change', () => {
-    state.docGateFilter = gateSel.value;
-    renderDocumentsView({
-      container,
-      state,
-      activeDocUrl,
-      onOpenDocument,
-      openModal,
-      closeModal,
-      onShowToast,
-      onShowBanner,
-    });
-  });
+  gateSel.value = state.docGateFilter || 'all';
   gateCtrl.append(gateSel);
 
-  filterRow.append(searchWrap, gateCtrl);
-  container.append(filterRow);
+  controls.append(searchWrap, gateCtrl);
 
-  // Kategori Şeridi
-  const catBar = el('div', 'filter-pills');
-  catBar.setAttribute('role', 'toolbar');
-  catBar.setAttribute('aria-label', 'Belge kategorileri');
-  for (const c of DOC_CATEGORIES) {
-    const count = c.id === 'all' ? docs.length : docs.filter((d) => d.category === c.id).length;
-    if (c.id !== 'all' && count === 0) continue;
-    const pill = el('button', 'filter-pill', `${c.label} (${count})`);
-    pill.type = 'button';
-    pill.setAttribute('aria-pressed', String(catFilter === c.id));
-    pill.addEventListener('click', () => {
-      state.docCategory = c.id;
-      renderDocumentsView({
-        container,
-        state,
-        activeDocUrl,
-        onOpenDocument,
-        openModal,
-        closeModal,
-        onShowToast,
-        onShowBanner,
-      });
-    });
-    catBar.append(pill);
+  if (isCaptain) {
+    const addBtn = el('button', 'primary-btn compact-btn');
+    addBtn.type = 'button';
+    addBtn.append(icon('plus', 'ui-icon'), el('span', '', 'Belge ekle'));
+    addBtn.addEventListener('click', () => openDocumentModal(null));
+    controls.append(addBtn);
   }
-  container.append(catBar);
 
-  // Öne Çıkan Ana Belgeler (Süzgeç yoksa)
-  const pinnedDocs = docs.filter((d) => d.pinned);
-  if (catFilter === 'all' && gateFilter === 'all' && !query && pinnedDocs.length > 0) {
-    const featuredSection = el('section', 'docs-featured-strip');
-    for (const doc of pinnedDocs.slice(0, 4)) {
-      const badge = getFileTypeBadge(doc.mimeType, doc.driveUrl);
-      const tile = el('button', 'card docs-featured-card');
-      tile.type = 'button';
-      if (activeDocUrl && activeDocUrl === doc.driveUrl) {
-        tile.dataset.active = 'true';
-      }
-      const top = el('div', 'shared-card-top');
-      const tb = el('span', 'doc-type-badge', badge.label);
-      tb.dataset.tone = badge.tone;
-      top.append(tb, el('span', 'category-tag', DOC_CATEGORY_LABELS[doc.category] || 'Ana Belge'));
-      tile.append(
-        top,
-        el('strong', '', doc.title),
-        el('small', 'muted-copy', doc.folderPath || 'Drive'),
-      );
-      tile.addEventListener('click', () => onOpenDocument(doc));
-      featuredSection.append(tile);
+  headBar.append(titleWrap, controls);
+  container.append(headBar);
+
+  // İki Panelli Dosya Gezgini
+  const explorerWrap = el('div', 'doc-explorer-wrap');
+  const explorerCard = el('div', 'card doc-explorer');
+  const treePane = el('aside', 'doc-tree-pane');
+  treePane.setAttribute('aria-label', 'Drive klasör ağacı');
+  const filesPane = el('section', 'doc-files-pane');
+  filesPane.setAttribute('aria-label', 'Drive belge listesi');
+
+  explorerCard.append(treePane, filesPane);
+  explorerWrap.append(explorerCard);
+  container.append(explorerWrap);
+
+  function syncTreeOpenState() {
+    const isOpen = Boolean(state.docTreeOpenMobile);
+    explorerCard.dataset.treeOpen = String(isOpen);
+  }
+
+  searchInput.addEventListener('input', () => {
+    state.docSearch = searchInput.value;
+    renderExplorer();
+  });
+
+  gateSel.addEventListener('change', () => {
+    state.docGateFilter = gateSel.value;
+    renderExplorer();
+  });
+
+  function clearFilters() {
+    state.docSearch = '';
+    searchInput.value = '';
+    state.docGateFilter = 'all';
+    gateSel.value = 'all';
+    renderExplorer();
+  }
+
+  function selectFolder(folderKey, { clearSearch = true } = {}) {
+    state.docSelectedFolder = folderKey;
+    if (clearSearch && state.docSearch) {
+      state.docSearch = '';
+      searchInput.value = '';
     }
-    container.append(featuredSection);
+    if (!folderKey.startsWith('__')) {
+      expandAncestors(state.docExpandedFolders, folderKey);
+    }
+    state.docTreeOpenMobile = false;
+    syncTreeOpenState();
+    renderExplorer();
   }
 
-  const listRoot = el('div', 'docs-folder-stack');
-  container.append(listRoot);
+  function renderTreePane(result) {
+    treePane.replaceChildren();
+    const { scopedDocs, tree, isSearching } = result;
+    const selected = state.docSelectedFolder || '__root__';
+    const pinnedCount = scopedDocs.filter((d) => d.pinned).length;
 
-  function renderGridOnly() {
-    listRoot.replaceChildren();
-    const q = (state.docSearch || '').trim().toLowerCase();
-    const filtered = docs.filter((d) => {
-      if (catFilter !== 'all' && d.category !== catFilter) return false;
-      if (gateFilter !== 'all' && !(d.gateTags || []).includes(gateFilter)) return false;
-      if (!q) return true;
-      const hay = [
-        d.title,
-        d.description,
-        d.folderPath,
-        d.subteamScope,
-        DOC_CATEGORY_LABELS[d.category] || '',
-        ...(d.gateTags || []),
-      ]
-        .join(' ')
-        .toLowerCase();
-      return hay.includes(q);
-    });
+    const virtualItems = [
+      { id: '__root__', label: 'Drive Ana Klasörleri', iconName: 'folderOpen', count: scopedDocs.length },
+      { id: '__pinned__', label: 'Öne Çıkanlar', iconName: 'star', count: pinnedCount },
+      { id: '__all__', label: 'Tüm Belgeler', iconName: 'fileText', count: scopedDocs.length },
+    ];
 
-    if (!filtered.length) {
-      listRoot.append(el('div', 'card empty-state', 'Bu süzgece uyan Drive belgesi bulunamadı.'));
+    for (const v of virtualItems) {
+      const row = el('div', 'doc-tree-row');
+      const spacer = el('span', 'doc-tree-spacer');
+      const btn = el('button', 'doc-tree-btn');
+      btn.type = 'button';
+      if (!isSearching && selected === v.id) {
+        btn.setAttribute('aria-current', 'true');
+      }
+      btn.append(
+        icon(v.iconName, 'ui-icon'),
+        el('span', 'doc-tree-label', v.label),
+        el('span', 'doc-tree-count', String(v.count)),
+      );
+      btn.addEventListener('click', () => selectFolder(v.id));
+      row.append(spacer, btn);
+      treePane.append(row);
+    }
+
+    treePane.append(
+      el('div', 'doc-tree-divider'),
+      el('div', 'doc-tree-section-label', 'Klasör Ağacı'),
+    );
+
+    if (!tree.roots.length) {
+      treePane.append(el('p', 'muted-copy', 'Eşleşen klasör yok'));
       return;
     }
 
-    // Klasör yoluna göre grupla
-    const groups = new Map();
-    for (const d of filtered) {
-      const folder = d.folderPath || 'Genel';
-      if (!groups.has(folder)) groups.set(folder, []);
-      groups.get(folder).push(d);
+    function appendNode(node, parentEl) {
+      const hasChildren = node.children.length > 0;
+      const isExpanded = isSearching || state.docExpandedFolders.has(node.path);
+
+      const row = el('div', 'doc-tree-row');
+      row.style.setProperty('--depth', String(node.depth));
+
+      if (hasChildren) {
+        const toggleBtn = el('button', 'doc-tree-toggle');
+        toggleBtn.type = 'button';
+        toggleBtn.setAttribute('aria-label', `${node.name} alt klasörlerini ${isExpanded ? 'daralt' : 'genişlet'}`);
+        toggleBtn.setAttribute('aria-expanded', String(isExpanded));
+        toggleBtn.append(icon(isExpanded ? 'chevron' : 'chevronRight', 'ui-icon'));
+        toggleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (state.docExpandedFolders.has(node.path)) {
+            state.docExpandedFolders.delete(node.path);
+          } else {
+            state.docExpandedFolders.add(node.path);
+          }
+          renderExplorer();
+        });
+        row.append(toggleBtn);
+      } else {
+        row.append(el('span', 'doc-tree-spacer'));
+      }
+
+      const btn = el('button', 'doc-tree-btn');
+      btn.type = 'button';
+      btn.title = node.name;
+      if (!isSearching && selected === node.path) {
+        btn.setAttribute('aria-current', 'true');
+      }
+      btn.append(
+        icon(isExpanded && hasChildren ? 'folderOpen' : 'folder', 'ui-icon'),
+        el('span', 'doc-tree-label', node.name),
+        el('span', 'doc-tree-count', String(node.totalCount)),
+      );
+      btn.addEventListener('click', () => {
+        if (hasChildren) {
+          state.docExpandedFolders.add(node.path);
+        }
+        selectFolder(node.path);
+      });
+      row.append(btn);
+      parentEl.append(row);
+
+      if (hasChildren && isExpanded) {
+        const childrenWrap = el('div', 'doc-tree-children');
+        for (const child of node.children) {
+          appendNode(child, childrenWrap);
+        }
+        parentEl.append(childrenWrap);
+      }
     }
 
-    for (const [folderName, folderDocs] of groups.entries()) {
-      const groupEl = el('section', 'docs-folder-group');
-      const groupHead = el('div', 'docs-folder-heading');
-      groupHead.append(
-        icon('folder', 'ui-icon'),
-        el('span', '', folderName),
-        el('span', 'nav-count', String(folderDocs.length)),
-      );
-      groupEl.append(groupHead);
+    for (const root of tree.roots) {
+      appendNode(root, treePane);
+    }
+  }
 
-      const grid = el('div', 'docs-grid');
-      for (const doc of folderDocs) {
+  function renderFilesPane(result) {
+    filesPane.replaceChildren();
+    const { scopedDocs, isSearching, activeNode, subfolders, visibleDocs } = result;
+    const selected = state.docSelectedFolder || '__root__';
+    if (!isSearching && !selected.startsWith('__') && !activeNode) {
+      state.docSelectedFolder = '__root__';
+    }
+    const effectiveSelected = state.docSelectedFolder || '__root__';
+
+    // Üst Breadcrumb Çubuğu
+    const bar = el('div', 'doc-explorer-bar');
+    const barLeft = el('div', 'doc-explorer-bar-left');
+    const treeToggleBtn = el('button', 'secondary-btn compact-btn doc-tree-mobile-btn');
+    treeToggleBtn.type = 'button';
+    treeToggleBtn.append(icon('folder', 'ui-icon'), el('span', '', 'Klasörler'));
+    treeToggleBtn.setAttribute('aria-expanded', String(Boolean(state.docTreeOpenMobile)));
+    treeToggleBtn.addEventListener('click', () => {
+      state.docTreeOpenMobile = !state.docTreeOpenMobile;
+      syncTreeOpenState();
+      treeToggleBtn.setAttribute('aria-expanded', String(Boolean(state.docTreeOpenMobile)));
+    });
+
+    const breadcrumb = el('nav', 'doc-breadcrumb');
+    breadcrumb.setAttribute('aria-label', 'Klasör konumu');
+
+    if (isSearching) {
+      breadcrumb.append(el('span', 'doc-breadcrumb-current', 'Arama / Süzgeç Sonuçları'));
+      const clearBtn = el('button', 'ghost-btn compact-btn', 'Süzgeci temizle');
+      clearBtn.type = 'button';
+      clearBtn.addEventListener('click', clearFilters);
+      breadcrumb.append(clearBtn);
+    } else if (effectiveSelected === '__root__') {
+      breadcrumb.append(el('span', 'doc-breadcrumb-current', 'Drive'));
+    } else if (effectiveSelected === '__pinned__') {
+      const rootBtn = el('button', 'doc-breadcrumb-btn', 'Drive');
+      rootBtn.type = 'button';
+      rootBtn.addEventListener('click', () => selectFolder('__root__'));
+      breadcrumb.append(
+        rootBtn,
+        el('span', 'doc-breadcrumb-sep', '›'),
+        el('span', 'doc-breadcrumb-current', 'Öne Çıkanlar'),
+      );
+    } else if (effectiveSelected === '__all__') {
+      const rootBtn = el('button', 'doc-breadcrumb-btn', 'Drive');
+      rootBtn.type = 'button';
+      rootBtn.addEventListener('click', () => selectFolder('__root__'));
+      breadcrumb.append(
+        rootBtn,
+        el('span', 'doc-breadcrumb-sep', '›'),
+        el('span', 'doc-breadcrumb-current', 'Tüm Belgeler'),
+      );
+    } else if (activeNode) {
+      const rootBtn = el('button', 'doc-breadcrumb-btn', 'Drive');
+      rootBtn.type = 'button';
+      rootBtn.addEventListener('click', () => selectFolder('__root__'));
+      breadcrumb.append(rootBtn);
+
+      const segs = parseFolderSegments(activeNode.path);
+      let acc = '';
+      segs.forEach((seg, idx) => {
+        acc = idx === 0 ? seg : `${acc} / ${seg}`;
+        breadcrumb.append(el('span', 'doc-breadcrumb-sep', '›'));
+        if (idx === segs.length - 1) {
+          breadcrumb.append(el('span', 'doc-breadcrumb-current', seg));
+        } else {
+          const target = acc;
+          const segBtn = el('button', 'doc-breadcrumb-btn', seg);
+          segBtn.type = 'button';
+          segBtn.addEventListener('click', () => selectFolder(target));
+          breadcrumb.append(segBtn);
+        }
+      });
+    }
+
+    barLeft.append(treeToggleBtn, breadcrumb);
+    bar.append(barLeft, el('span', 'muted-copy', `${visibleDocs.length} belge`));
+    filesPane.append(bar);
+
+    // Gövde (Alt Klasörler + Kompakt Dosya Satırları)
+    const body = el('div', 'doc-explorer-body');
+
+    if (subfolders.length > 0) {
+      const sfHead = el('div', 'doc-section-label-row');
+      sfHead.append(
+        el(
+          'span',
+          'detail-label',
+          effectiveSelected === '__root__' ? 'Ana Klasörler' : 'Alt Klasörler',
+        ),
+      );
+      body.append(sfHead);
+
+      const sfGrid = el('div', 'doc-subfolders-grid');
+      for (const sf of subfolders) {
+        const tile = el('button', 'doc-folder-tile');
+        tile.type = 'button';
+        const iconWrap = el('span', 'doc-folder-tile-icon');
+        iconWrap.append(icon(sf.children.length > 0 ? 'folderOpen' : 'folder', 'ui-icon'));
+        const meta = el('span', 'doc-folder-tile-meta');
+        const subInfo = sf.children.length > 0
+          ? `${sf.totalCount} belge · ${sf.children.length} alt klasör`
+          : `${sf.totalCount} belge`;
+        meta.append(
+          el('strong', '', sf.name),
+          el('small', 'muted-copy', subInfo),
+        );
+        tile.append(iconWrap, meta);
+        tile.addEventListener('click', () => {
+          if (sf.children.length > 0) {
+            state.docExpandedFolders.add(sf.path);
+          }
+          selectFolder(sf.path);
+        });
+        sfGrid.append(tile);
+      }
+      body.append(sfGrid);
+    }
+
+    if (visibleDocs.length > 0) {
+      if (effectiveSelected === '__root__' && !isSearching) {
+        const fileHead = el('div', 'doc-section-label-row');
+        fileHead.append(el('span', 'detail-label', 'Öne Çıkan Ana Belgeler'));
+        const allBtn = el('button', 'ghost-btn compact-btn', `Tümünü listele (${scopedDocs.length}) →`);
+        allBtn.type = 'button';
+        allBtn.addEventListener('click', () => selectFolder('__all__'));
+        fileHead.append(allBtn);
+        body.append(fileHead);
+      } else if (activeNode && activeNode.directDocs.length === 0) {
+        const fileHead = el('div', 'doc-section-label-row');
+        fileHead.append(el('span', 'detail-label', `Bu klasördeki belgeler (${visibleDocs.length})`));
+        body.append(fileHead);
+      } else if (subfolders.length > 0) {
+        const fileHead = el('div', 'doc-section-label-row');
+        fileHead.append(el('span', 'detail-label', `Doğrudan Bu Klasörde (${visibleDocs.length})`));
+        body.append(fileHead);
+      }
+
+      const showFolderContext = isSearching || !activeNode || activeNode.directDocs.length === 0;
+      const list = el('div', 'doc-file-list');
+
+      for (const doc of visibleDocs) {
         const badge = getFileTypeBadge(doc.mimeType, doc.driveUrl);
-        const card = el('article', 'card doc-card');
+        const row = el('div', 'doc-file-row');
         if (activeDocUrl && activeDocUrl === doc.driveUrl) {
-          card.dataset.active = 'true';
+          row.dataset.active = 'true';
         }
 
-        const top = el('div', 'shared-card-top');
-        const leftBadges = el('div', 'row-actions');
         const typePill = el('span', 'doc-type-badge', badge.label);
         typePill.dataset.tone = badge.tone;
-        leftBadges.append(typePill);
+
+        const mainBtn = el('button', 'doc-file-main');
+        mainBtn.type = 'button';
+        mainBtn.addEventListener('click', () => onOpenDocument(doc));
+
+        const titleRow = el('div', 'doc-file-title-row');
+        titleRow.append(el('span', 'doc-file-name', doc.title));
+        if (doc.pinned) {
+          const starBadge = el('span', 'doc-pin-mark');
+          starBadge.title = 'Öne çıkan ana belge';
+          starBadge.append(icon('star', 'ui-icon'));
+          titleRow.append(starBadge);
+        }
         if (doc.subteamScope && doc.subteamScope !== 'Tüm Takım') {
-          leftBadges.append(el('span', 'meta-pill', doc.subteamScope));
+          titleRow.append(el('span', 'meta-pill', doc.subteamScope));
         }
-        top.append(
-          leftBadges,
-          el('span', 'muted-copy', doc.fileSizeBytes > 0 ? formatBytes(doc.fileSizeBytes) : (DOC_CATEGORY_LABELS[doc.category] || '')),
-        );
-
-        const titleBtn = el('button', 'doc-card-title', doc.title);
-        titleBtn.type = 'button';
-        titleBtn.addEventListener('click', () => onOpenDocument(doc));
-
-        card.append(top, titleBtn);
-
-        if (doc.description) {
-          card.append(el('p', 'doc-card-desc', doc.description));
-        }
-
-        const foot = el('div', 'doc-card-foot');
-        const tagsRow = el('div', 'row-actions');
         for (const gt of doc.gateTags || []) {
-          const gPill = el('span', 'meta-pill mono', GATE_LABEL_SHORT[gt] || gt.toUpperCase());
-          tagsRow.append(gPill);
+          titleRow.append(el('span', 'meta-pill mono', GATE_LABEL_SHORT[gt] || gt.toUpperCase()));
+        }
+        mainBtn.append(titleRow);
+
+        const subParts = [];
+        if (showFolderContext && doc.folderPath) {
+          subParts.push(doc.folderPath);
+        }
+        if (doc.description) {
+          subParts.push(doc.description);
+        }
+        if (subParts.length > 0) {
+          mainBtn.append(el('div', 'doc-file-sub', subParts.join(' · ')));
         }
 
-        const actions = el('div', 'row-actions');
-        const openBtn = el('button', 'secondary-btn compact-btn');
-        openBtn.type = 'button';
-        openBtn.append(icon('panelRight', 'ui-icon'), el('span', '', 'İncele'));
-        openBtn.addEventListener('click', () => onOpenDocument(doc));
+        const actions = el('div', 'doc-file-actions');
+        if (doc.fileSizeBytes > 0) {
+          actions.append(el('span', 'doc-file-size mono', formatBytes(doc.fileSizeBytes)));
+        }
 
         const fsBtn = el('button', 'ghost-btn icon-only-btn');
         fsBtn.type = 'button';
@@ -251,19 +539,27 @@ export function renderDocumentsView({
         fsBtn.title = 'Tam ekran aç';
         fsBtn.append(icon('maximize', 'ui-icon'));
         fsBtn.addEventListener('click', () => onOpenDocument(doc, { fullscreen: true }));
+        actions.append(fsBtn);
 
-        actions.append(openBtn, fsBtn);
-
-        if (isCaptain) {
-          const editBtn = el('button', 'ghost-btn compact-btn', 'Düzenle');
+        if (isCaptain && !doc.readOnlyVirtual) {
+          const editBtn = el('button', 'ghost-btn icon-only-btn');
           editBtn.type = 'button';
+          editBtn.setAttribute('aria-label', `${doc.title} düzenle`);
+          editBtn.title = 'Düzenle';
+          editBtn.append(icon('edit', 'ui-icon'));
           editBtn.addEventListener('click', () => openDocumentModal(doc));
-          const delBtn = el('button', 'ghost-btn compact-btn', 'Sil');
+
+          const delBtn = el('button', 'ghost-btn icon-only-btn');
           delBtn.type = 'button';
+          delBtn.setAttribute('aria-label', `${doc.title} sil`);
+          delBtn.title = 'Sil';
+          delBtn.append(icon('trash', 'ui-icon'));
           delBtn.addEventListener('click', async () => {
             if (delBtn.dataset.confirm !== 'true') {
               delBtn.dataset.confirm = 'true';
-              delBtn.textContent = 'Emin misin?';
+              delBtn.classList.remove('icon-only-btn');
+              delBtn.classList.add('compact-btn');
+              delBtn.textContent = 'Sil?';
               return;
             }
             delBtn.disabled = true;
@@ -289,16 +585,53 @@ export function renderDocumentsView({
           actions.append(editBtn, delBtn);
         }
 
-        foot.append(tagsRow, actions);
-        card.append(foot);
-        grid.append(card);
+        row.append(typePill, mainBtn, actions);
+        list.append(row);
       }
-      groupEl.append(grid);
-      listRoot.append(groupEl);
+      body.append(list);
     }
+
+    if (subfolders.length === 0 && visibleDocs.length === 0) {
+      const emptyBox = el('div', 'empty-state');
+      emptyBox.append(
+        el(
+          'p',
+          '',
+          isSearching
+            ? 'Arama veya kapı süzgecine uyan Drive belgesi bulunamadı.'
+            : 'Bu klasörde henüz belge bulunmuyor.',
+        ),
+      );
+      if (isSearching) {
+        const resetBtn = el('button', 'secondary-btn compact-btn', 'Süzgeci sıfırla');
+        resetBtn.type = 'button';
+        resetBtn.addEventListener('click', clearFilters);
+        emptyBox.append(resetBtn);
+      } else if (isCaptain && activeNode) {
+        const addHereBtn = el('button', 'primary-btn compact-btn', '+ Bu klasöre belge ekle');
+        addHereBtn.type = 'button';
+        addHereBtn.addEventListener('click', () => openDocumentModal(null));
+        emptyBox.append(addHereBtn);
+      }
+      body.append(emptyBox);
+    }
+
+    filesPane.append(body);
   }
 
-  renderGridOnly();
+  function renderExplorer() {
+    const result = filterDocumentsBySelection(allDocs, {
+      selectedFolder: state.docSelectedFolder || '__root__',
+      gateFilter: state.docGateFilter || 'all',
+      query: state.docSearch || '',
+      baseFolders: DRIVE_ROOT_FOLDERS,
+    });
+    syncTreeOpenState();
+    renderTreePane(result);
+    renderFilesPane(result);
+  }
+
+  renderExplorer();
 
   function openDocumentModal(existing) {
     openModal(existing ? 'Drive Belgesini Düzenle' : 'Yeni Drive Belgesi Ekle', (body) => {
@@ -342,11 +675,14 @@ export function renderDocumentsView({
 
       const folderLbl = el('label', '', 'Drive Klasör Yolu');
       const folderInp = document.createElement('input');
-      folderInp.value = existing?.folderPath || '02 - Şartnameler ve Raporlar / Şartname';
+      folderInp.value = existing?.folderPath
+        || (state.docSelectedFolder && !state.docSelectedFolder.startsWith('__')
+          ? state.docSelectedFolder
+          : '02 - Şartnameler ve Raporlar / Şartname');
       folderInp.setAttribute('list', 'drive-folder-suggestions');
       const dataList = document.createElement('datalist');
       dataList.id = 'drive-folder-suggestions';
-      for (const fp of [...new Set(docs.map((d) => d.folderPath).filter(Boolean))]) {
+      for (const fp of [...new Set([...DRIVE_ROOT_FOLDERS, ...docs.map((d) => d.folderPath).filter(Boolean)])]) {
         const opt = document.createElement('option');
         opt.value = fp;
         dataList.append(opt);
@@ -402,7 +738,7 @@ export function renderDocumentsView({
       const pinCheck = document.createElement('input');
       pinCheck.type = 'checkbox';
       pinCheck.checked = Boolean(existing?.pinned);
-      pinLbl.append(pinCheck, el('span', '', 'Ana Belgeler şeridinde öne çıkar'));
+      pinLbl.append(pinCheck, el('span', '', 'Ana Belgeler / Öne Çıkanlar alanında göster'));
 
       const footer = el('div', 'modal-footer span-full');
       const cancelBtn = el('button', 'ghost-btn', 'Vazgeç');
@@ -437,6 +773,7 @@ export function renderDocumentsView({
           const idx = state.driveDocuments.findIndex((x) => x.id === saved.id);
           if (idx >= 0) state.driveDocuments[idx] = saved;
           else state.driveDocuments.unshift(saved);
+          expandAncestors(state.docExpandedFolders, saved.folderPath);
           closeModal();
           onShowToast('Drive belgesi kaydedildi.', 'success');
           renderDocumentsView({
