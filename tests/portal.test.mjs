@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLocalPortalServer } from '../scripts/local-server.mjs';
+import { LocalApiPortalBackend, SupabasePortalBackend } from '../src/backend.mjs';
 import {
   clearUploadAttempt,
   uploadTaskDeliverable,
@@ -723,4 +724,131 @@ test('v4 profil ve takım iletişim görünürlüğü: üye kendi profilini gün
   assert.equal(canerRow2.contactVisible, false);
   assert.equal(canerRow2.phone, '');
   assert.equal(canerRow2.contactEmail, '');
+});
+
+function createMemoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+    clear: () => map.clear(),
+  };
+}
+
+test('Oturum kalıcılığı: localStorage üzerinde saklanır, sekme/yeniden açılışta korunur, refresh token yenilemesi güvenli çalışır', async (t) => {
+  const origLocalStorage = globalThis.localStorage;
+  const origSessionStorage = globalThis.sessionStorage;
+  const origFetch = globalThis.fetch;
+
+  const mockLocal = createMemoryStorage();
+  const mockSession = createMemoryStorage();
+
+  Object.defineProperty(globalThis, 'localStorage', { value: mockLocal, configurable: true, writable: true });
+  Object.defineProperty(globalThis, 'sessionStorage', { value: mockSession, configurable: true, writable: true });
+  t.after(() => {
+    Object.defineProperty(globalThis, 'localStorage', { value: origLocalStorage, configurable: true, writable: true });
+    Object.defineProperty(globalThis, 'sessionStorage', { value: origSessionStorage, configurable: true, writable: true });
+    globalThis.fetch = origFetch;
+  });
+
+  // 1. Legacy sessionStorage kaydı -> localStorage'a otomatik taşınır (LocalApiPortalBackend)
+  mockSession.setItem('core_roket_2027_local_session', 'tok_legacy_local');
+  const localBackend1 = new LocalApiPortalBackend({});
+  assert.equal(localBackend1.sessionToken, 'tok_legacy_local');
+  assert.equal(mockLocal.getItem('core_roket_2027_local_session'), 'tok_legacy_local');
+  assert.equal(mockSession.getItem('core_roket_2027_local_session'), null);
+
+  // Tarayıcı yeniden açıldığında yeni örnek kalıcı oturumu korur
+  const localBackend2 = new LocalApiPortalBackend({});
+  assert.equal(localBackend2.sessionToken, 'tok_legacy_local');
+
+  // signOut her iki depodan da temizler
+  globalThis.fetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200 });
+  await localBackend2.signOut();
+  assert.equal(mockLocal.getItem('core_roket_2027_local_session'), null);
+  assert.equal(mockSession.getItem('core_roket_2027_local_session'), null);
+
+  // 2. SupabasePortalBackend legacy göçü + kalıcı yeniden açılış + tekil refresh kilidi
+  mockLocal.clear();
+  mockSession.clear();
+  const expiredSession = {
+    accessToken: 'acc_old',
+    refreshToken: 'ref_1',
+    expiresAt: Date.now() - 5000,
+  };
+  mockSession.setItem('core_roket_2027_sb_session', JSON.stringify(expiredSession));
+
+  const sb1 = new SupabasePortalBackend({
+    supabaseUrl: 'https://proj.example.supabase.co',
+    supabaseAnonKey: 'anon_key_test',
+  });
+  assert.equal(sb1.session.accessToken, 'acc_old');
+  assert.ok(mockLocal.getItem('core_roket_2027_sb_session'));
+  assert.equal(mockSession.getItem('core_roket_2027_sb_session'), null);
+
+  // Eşzamanlı 2 istekte refresh endpoint'i yalnızca 1 kez çağrılır
+  let refreshCalls = 0;
+  let contextCalls = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes('/auth/v1/token?grant_type=refresh_token')) {
+      refreshCalls += 1;
+      await new Promise((r) => setTimeout(r, 20));
+      return new Response(
+        JSON.stringify({
+          access_token: 'acc_refreshed_1',
+          refresh_token: 'ref_2',
+          expires_in: 3600,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    if (u.includes('/rest/v1/rpc/get_my_portal_context')) {
+      contextCalls += 1;
+      assert.equal(init.headers?.get?.('Authorization') || init.headers?.Authorization, 'Bearer acc_refreshed_1');
+      return new Response(
+        JSON.stringify({ authenticated: true, status: 'active', member: { id: 'm1', role: 'member' } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const [ctxA, ctxB] = await Promise.all([sb1.getSessionContext(), sb1.getSessionContext()]);
+  assert.equal(refreshCalls, 1, 'Eşzamanlı isteklerde refresh_token tek kez kullanılmalı');
+  assert.equal(contextCalls, 2);
+  assert.equal(ctxA.status, 'active');
+  assert.equal(ctxB.status, 'active');
+
+  // Yeni SupabasePortalBackend örneği (tarayıcı kapatılıp açıldığında) yenilenen tokenı korur
+  const sb2 = new SupabasePortalBackend({
+    supabaseUrl: 'https://proj.example.supabase.co',
+    supabaseAnonKey: 'anon_key_test',
+  });
+  assert.equal(sb2.session.accessToken, 'acc_refreshed_1');
+  assert.equal(sb2.session.refreshToken, 'ref_2');
+
+  // 3. Geçici 503 sunucu hatası localStorage oturumunu silmemeli
+  sb2.session.expiresAt = Date.now() - 5000;
+  mockLocal.setItem('core_roket_2027_sb_session', JSON.stringify(sb2.session));
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/auth/v1/token')) {
+      return new Response('Service Unavailable', { status: 503 });
+    }
+    return new Response('{}', { status: 500 });
+  };
+  await assert.rejects(() => sb2.getSessionContext(), (err) => err.transient === true);
+  assert.ok(mockLocal.getItem('core_roket_2027_sb_session'), 'Geçici 503 hatasında oturum silinmemeli');
+
+  // 4. Geçersiz refresh_token (400) oturumu temizlemeli
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/auth/v1/token')) {
+      return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
+    }
+    return new Response('{}', { status: 401 });
+  };
+  const ctxExpired = await sb2.getSessionContext();
+  assert.equal(ctxExpired.authenticated, false);
+  assert.equal(mockLocal.getItem('core_roket_2027_sb_session'), null);
 });

@@ -5,6 +5,56 @@
 const SUPABASE_SESSION_KEY = 'core_roket_2027_sb_session';
 const LOCAL_SESSION_KEY = 'core_roket_2027_local_session';
 
+function safeStorageGet(storage, key) {
+  try {
+    return storage?.getItem?.(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(storage, key, value) {
+  try {
+    storage?.setItem?.(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function safeStorageRemove(storage, key) {
+  try {
+    storage?.removeItem?.(key);
+  } catch {
+    // yoksay
+  }
+}
+
+function readPersistentValue(key) {
+  const localVal = safeStorageGet(globalThis.localStorage, key);
+  if (localVal) return localVal;
+
+  const legacySessionVal = safeStorageGet(globalThis.sessionStorage, key);
+  if (legacySessionVal) {
+    // Eski sekme içi oturumu kalıcı depoya taşı
+    if (safeStorageSet(globalThis.localStorage, key, legacySessionVal)) {
+      safeStorageRemove(globalThis.sessionStorage, key);
+    }
+    return legacySessionVal;
+  }
+  return null;
+}
+
+function writePersistentValue(key, value) {
+  if (value === null || value === undefined || value === '') {
+    safeStorageRemove(globalThis.localStorage, key);
+    safeStorageRemove(globalThis.sessionStorage, key);
+    return;
+  }
+  safeStorageSet(globalThis.localStorage, key, value);
+  safeStorageRemove(globalThis.sessionStorage, key);
+}
+
 function mapTaskFromDb(row) {
   return {
     id: row.id,
@@ -227,19 +277,28 @@ function toSharedItemDbPayload(itemInput) {
   };
 }
 
-class SupabasePortalBackend {
+export class SupabasePortalBackend {
   constructor(runtimeConfig) {
     this.mode = 'supabase';
     this.supabaseUrl = String(runtimeConfig.supabaseUrl || '').replace(/\/+$/, '');
     this.anonKey = String(runtimeConfig.supabaseAnonKey || '');
     this.edgeVerifySubmissionUrl = runtimeConfig.edgeVerifySubmissionUrl || '';
+    this._refreshPromise = null;
     this.session = this.#loadStoredSession();
     this.#captureHashCallback();
+    this.#listenCrossTabSync();
+  }
+
+  #listenCrossTabSync() {
+    globalThis.addEventListener?.('storage', (event) => {
+      if (event?.key !== SUPABASE_SESSION_KEY) return;
+      this.session = this.#loadStoredSession();
+    });
   }
 
   #loadStoredSession() {
     try {
-      const raw = sessionStorage.getItem(SUPABASE_SESSION_KEY);
+      const raw = readPersistentValue(SUPABASE_SESSION_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
@@ -248,15 +307,7 @@ class SupabasePortalBackend {
 
   #saveSession(session) {
     this.session = session;
-    try {
-      if (session) {
-        sessionStorage.setItem(SUPABASE_SESSION_KEY, JSON.stringify(session));
-      } else {
-        sessionStorage.removeItem(SUPABASE_SESSION_KEY);
-      }
-    } catch {
-      // sessionStorage kapalıysa yalnızca bellek içi tut
-    }
+    writePersistentValue(SUPABASE_SESSION_KEY, session ? JSON.stringify(session) : null);
   }
 
   #captureHashCallback() {
@@ -276,37 +327,80 @@ class SupabasePortalBackend {
     }
   }
 
-  async #ensureValidToken() {
+  async #ensureValidToken({ forceRefresh = false } = {}) {
+    const previousAccess = this.session?.accessToken;
+    const latest = this.#loadStoredSession();
+    if (latest?.accessToken && (!previousAccess || latest.expiresAt > (this.session?.expiresAt || 0))) {
+      this.session = latest;
+    }
+
     if (!this.session?.accessToken) return null;
-    if (this.session.expiresAt > Date.now() + 30000) {
+    const adoptedFresherToken = Boolean(
+      latest?.accessToken &&
+      previousAccess &&
+      latest.accessToken !== previousAccess &&
+      latest.expiresAt > Date.now() + 30000,
+    );
+    if ((!forceRefresh || adoptedFresherToken) && this.session.expiresAt > Date.now() + 30000) {
       return this.session.accessToken;
     }
-    if (!this.session.refreshToken) {
+
+    if (this._refreshPromise) {
+      return this._refreshPromise;
+    }
+
+    const currentRefreshToken = this.session.refreshToken;
+    if (!currentRefreshToken) {
       this.#saveSession(null);
       return null;
     }
-    const res = await fetch(`${this.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
-      method: 'POST',
-      headers: {
-        apikey: this.anonKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ refresh_token: this.session.refreshToken }),
-    });
-    if (!res.ok) {
-      this.#saveSession(null);
-      return null;
+
+    this._refreshPromise = (async () => {
+      let res;
+      try {
+        res = await fetch(`${this.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST',
+          headers: {
+            apikey: this.anonKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ refresh_token: currentRefreshToken }),
+        });
+      } catch {
+        const err = new Error('Bağlantı sorunu nedeniyle oturum yenilenemedi. İnternet bağlantını kontrol edip yeniden dene.');
+        err.transient = true;
+        throw err;
+      }
+
+      if (!res.ok) {
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          this.#saveSession(null);
+          return null;
+        }
+        const err = new Error('Bağlantı sorunu nedeniyle oturum yenilenemedi. İnternet bağlantını kontrol edip yeniden dene.');
+        err.status = res.status;
+        err.transient = true;
+        throw err;
+      }
+
+      const data = await res.json();
+      const updated = {
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token || currentRefreshToken,
+        expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000,
+      };
+      this.#saveSession(updated);
+      return updated.accessToken;
+    })();
+
+    try {
+      return await this._refreshPromise;
+    } finally {
+      this._refreshPromise = null;
     }
-    const data = await res.json();
-    this.#saveSession({
-      accessToken: data.access_token,
-      refreshToken: data.refresh_token || this.session.refreshToken,
-      expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000,
-    });
-    return data.access_token;
   }
 
-  async #rest(path, options = {}) {
+  async #rest(path, options = {}, _retried = false) {
     const token = await this.#ensureValidToken();
     if (!token) {
       const err = new Error('Oturum süresi doldu. Yeniden giriş yap.');
@@ -324,6 +418,12 @@ class SupabasePortalBackend {
       ...options,
       headers,
     });
+    if (res.status === 401 && !_retried && this.session?.refreshToken) {
+      const refreshedToken = await this.#ensureValidToken({ forceRefresh: true });
+      if (refreshedToken) {
+        return this.#rest(path, options, true);
+      }
+    }
     if (!res.ok) {
       let detail = `Sunucu yanıtı (${res.status})`;
       try {
@@ -815,34 +915,30 @@ class SupabasePortalBackend {
   }
 }
 
-class LocalApiPortalBackend {
+export class LocalApiPortalBackend {
   constructor(runtimeConfig = {}) {
     this.mode = 'local';
     this.hasGoogleSandbox = Boolean(runtimeConfig.hasGoogleSandbox);
     this.googleClientId = runtimeConfig.googleClientId || '';
     this.personas = Array.isArray(runtimeConfig.personas) ? runtimeConfig.personas : [];
     this.sessionToken = this.#loadToken();
+    this.#listenCrossTabSync();
+  }
+
+  #listenCrossTabSync() {
+    globalThis.addEventListener?.('storage', (event) => {
+      if (event?.key !== LOCAL_SESSION_KEY) return;
+      this.sessionToken = this.#loadToken();
+    });
   }
 
   #loadToken() {
-    try {
-      return sessionStorage.getItem(LOCAL_SESSION_KEY) || '';
-    } catch {
-      return '';
-    }
+    return readPersistentValue(LOCAL_SESSION_KEY) || '';
   }
 
   #saveToken(token) {
     this.sessionToken = token || '';
-    try {
-      if (token) {
-        sessionStorage.setItem(LOCAL_SESSION_KEY, token);
-      } else {
-        sessionStorage.removeItem(LOCAL_SESSION_KEY);
-      }
-    } catch {
-      // yoksay
-    }
+    writePersistentValue(LOCAL_SESSION_KEY, this.sessionToken || null);
   }
 
   async #api(path, options = {}) {
