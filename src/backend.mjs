@@ -82,6 +82,13 @@ function mapMemberFromDb(row) {
     driveFolderId: row.drive_folder_id ?? row.driveFolderId ?? '',
     driveFolderLabel: row.drive_folder_label ?? row.driveFolderLabel ?? '',
     pickerBoundAt: row.picker_bound_at ?? row.pickerBoundAt ?? null,
+    phone: row.phone ?? '',
+    contactEmail: row.contact_email ?? row.contactEmail ?? '',
+    bio: row.bio ?? '',
+    discordHandle: row.discord_handle ?? row.discordHandle ?? '',
+    githubUrl: row.github_url ?? row.githubUrl ?? '',
+    linkedinUrl: row.linkedin_url ?? row.linkedinUrl ?? '',
+    contactVisible: row.contact_visible !== false && row.contactVisible !== false,
   };
 }
 
@@ -580,14 +587,14 @@ class SupabasePortalBackend {
     });
   }
 
-  async rolloverIncompleteTasks({ fromWeek, toWeek, toWeekLabel, daysShift = 7 }) {
+  async rolloverIncompleteTasks(payload) {
     return this.#rest('/rest/v1/rpc/rollover_incomplete_tasks', {
       method: 'POST',
       body: JSON.stringify({
-        p_from_week: fromWeek,
-        p_to_week: toWeek,
-        p_to_week_label: toWeekLabel,
-        p_days_shift: daysShift,
+        p_from_week: payload.fromWeek,
+        p_to_week: payload.toWeek,
+        p_to_week_label: payload.toWeekLabel,
+        p_days_shift: payload.daysShift,
       }),
     });
   }
@@ -788,6 +795,22 @@ class SupabasePortalBackend {
     return this.#rest('/rest/v1/rpc/update_portal_week', {
       method: 'POST',
       body: JSON.stringify({ p_week_code: weekCode }),
+    });
+  }
+
+  async updateMyProfile(profileInput) {
+    return this.#rest('/rest/v1/rpc/update_my_profile', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_display_name: profileInput.displayName,
+        p_phone: profileInput.phone || '',
+        p_contact_email: profileInput.contactEmail || '',
+        p_bio: profileInput.bio || '',
+        p_discord_handle: profileInput.discordHandle || '',
+        p_github_url: profileInput.githubUrl || '',
+        p_linkedin_url: profileInput.linkedinUrl || '',
+        p_contact_visible: profileInput.contactVisible !== false,
+      }),
     });
   }
 }
@@ -1122,6 +1145,14 @@ class LocalApiPortalBackend {
       method: 'PATCH',
       body: JSON.stringify({ weekCode }),
     });
+  }
+
+  async updateMyProfile(profileInput) {
+    const res = await this.#api('/api/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(profileInput),
+    });
+    return res.profile;
   }
 }
 

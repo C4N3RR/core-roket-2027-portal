@@ -655,3 +655,72 @@ test('v3 mühendislik paketi: sürüm geçmişi v1->v2, gelen kutusu yalıtımı
   assert.equal(onbPost.status, 200);
   assert.ok(onbPost.data.steps.includes('read_competition_spec'));
 });
+
+test('v4 profil ve takım iletişim görünürlüğü: üye kendi profilini günceller, gizlilik tercihi saygı görür', async (t) => {
+  const env = await startTestServer();
+  t.after(() => env.close());
+
+  const canerSession = await signInPersona(env.baseUrl, 'caner');
+  const uye2Session = await signInPersona(env.baseUrl, 'uye2');
+  const pendingSession = await signInPersona(env.baseUrl, 'onaysiz');
+
+  // Onaysız hesap profil güncelleyemez (403)
+  const pendingProfile = await apiJson(env.baseUrl, '/api/profile', pendingSession, {
+    method: 'PATCH',
+    body: JSON.stringify({ displayName: 'Yetkisiz' }),
+  });
+  assert.equal(pendingProfile.status, 403);
+
+  // Geçersiz GitHub bağlantısı reddedilir (400)
+  const badUrl = await apiJson(env.baseUrl, '/api/profile', canerSession, {
+    method: 'PATCH',
+    body: JSON.stringify({ displayName: 'Caner Test', githubUrl: 'http://insecure.example.com' }),
+  });
+  assert.equal(badUrl.status, 400);
+
+  // Aktif üye kendi iletişim bilgilerini kaydeder
+  const saveRes = await apiJson(env.baseUrl, '/api/profile', canerSession, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      displayName: 'Caner (Aviyonik)',
+      phone: '+90 555 000 00 01',
+      contactEmail: 'caner.iletisim@example.com',
+      bio: 'Aviyonik ve telemetri sorumlusu',
+      discordHandle: 'caner_avi',
+      githubUrl: 'https://github.com/example-caner',
+      linkedinUrl: 'https://linkedin.com/in/example-caner',
+      contactVisible: true,
+    }),
+  });
+  assert.equal(saveRes.status, 200);
+  assert.equal(saveRes.data.profile.phone, '+90 555 000 00 01');
+  assert.equal(saveRes.data.profile.contactEmail, 'caner.iletisim@example.com');
+
+  // Takım rehberinde diğer aktif üye opt-in iletişim bilgilerini görür, ama gizli login e-postası veya Drive ID görmez
+  const dir1 = (await apiJson(env.baseUrl, '/api/team-directory', uye2Session)).data.directory;
+  const canerRow1 = dir1.find((p) => p.displayName === 'Caner (Aviyonik)');
+  assert.ok(canerRow1);
+  assert.equal(canerRow1.phone, '+90 555 000 00 01');
+  assert.equal(canerRow1.contactEmail, 'caner.iletisim@example.com');
+  assert.equal(canerRow1.discordHandle, 'caner_avi');
+  assert.equal('email' in canerRow1, false);
+  assert.equal('driveFolderId' in canerRow1, false);
+
+  // Üye contactVisible=false yapınca Takım Rehberinde iletişim alanları gizlenir
+  const hideRes = await apiJson(env.baseUrl, '/api/profile', canerSession, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      displayName: 'Caner (Aviyonik)',
+      phone: '+90 555 000 00 01',
+      contactEmail: 'caner.iletisim@example.com',
+      contactVisible: false,
+    }),
+  });
+  assert.equal(hideRes.status, 200);
+
+  const dir2 = (await apiJson(env.baseUrl, '/api/team-directory', uye2Session)).data.directory;
+  const canerRow2 = dir2.find((p) => p.displayName === 'Caner (Aviyonik)');
+  assert.equal(canerRow2.contactVisible, false);
+  assert.equal(canerRow2.phone, '');
+  assert.equal(canerRow2.contactEmail, '');
+});
