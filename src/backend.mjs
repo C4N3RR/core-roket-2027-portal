@@ -587,14 +587,14 @@ class SupabasePortalBackend {
     });
   }
 
-  async rolloverIncompleteTasks(payload) {
+  async rolloverIncompleteTasks({ fromWeek, toWeek, toWeekLabel, daysShift = 7 }) {
     return this.#rest('/rest/v1/rpc/rollover_incomplete_tasks', {
       method: 'POST',
       body: JSON.stringify({
-        p_from_week: payload.fromWeek,
-        p_to_week: payload.toWeek,
-        p_to_week_label: payload.toWeekLabel,
-        p_days_shift: payload.daysShift,
+        p_from_week: fromWeek,
+        p_to_week: toWeek,
+        p_to_week_label: toWeekLabel,
+        p_days_shift: daysShift,
       }),
     });
   }
