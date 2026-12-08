@@ -53,9 +53,12 @@ export function renderGatesView({ container, state, openModal, closeModal, onSho
     const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
     const card = el('button', 'card kpi-card');
     card.type = 'button';
+    card.dataset.gate = g.id;
     if (activeGate === g.id) card.dataset.selected = 'true';
     const top = el('div', 'kpi-top');
-    top.append(el('span', '', g.label), icon('shield', 'ui-icon'));
+    const iconBox = el('span', 'kpi-icon-box');
+    iconBox.append(icon('shield', 'ui-icon'));
+    top.append(el('span', '', g.label), iconBox);
     const track = el('div', 'progress-track');
     const fill = el('div', 'progress-fill');
     fill.style.width = `${pct}%`;
@@ -91,13 +94,14 @@ export function renderGatesView({ container, state, openModal, closeModal, onSho
   } else {
     for (const item of visible) {
       const card = el('article', 'card task-card');
+      const stMeta = GATE_STATUS_META[item.status] || GATE_STATUS_META.not_started;
+      card.dataset.tone = stMeta.tone;
       const row = el('div', 'task-row');
       const main = el('div', 'task-row-main');
 
       const titleLine = el('div', 'task-title-line');
       titleLine.append(el('strong', '', item.title), el('span', 'meta-pill', item.subteam || 'Genel'));
       const meta = el('div', 'task-meta-inline');
-      const stMeta = GATE_STATUS_META[item.status] || GATE_STATUS_META.not_started;
       const stPill = el('span', 'status-pill', stMeta.label);
       stPill.dataset.tone = stMeta.tone;
       meta.append(stPill);
@@ -290,12 +294,23 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
     const readyCount = items.filter((i) => i.procurementStatus === 'received' || i.procurementStatus === 'manufactured').length;
 
     const kpiGrid = el('div', 'kpi-grid');
+    const wrapBomIcon = (name) => {
+      const box = el('span', 'kpi-icon-box');
+      box.append(icon(name, 'ui-icon'));
+      return box;
+    };
     const k1 = el('div', 'card kpi-card');
-    k1.append(el('div', 'kpi-top', 'Toplam Roket Kütlesi (BOM)'), el('div', 'kpi-value', `${(totalMassG / 1000).toFixed(2)} kg`), el('div', 'kpi-foot', `${totalMassG.toFixed(0)} g · ${items.length} kalem`));
+    const k1Top = el('div', 'kpi-top');
+    k1Top.append(el('span', '', 'Toplam Roket Kütlesi (BOM)'), wrapBomIcon('scale'));
+    k1.append(k1Top, el('div', 'kpi-value', `${(totalMassG / 1000).toFixed(2)} kg`), el('div', 'kpi-foot', `${totalMassG.toFixed(0)} g · ${items.length} kalem`));
     const k2 = el('div', 'card kpi-card');
-    k2.append(el('div', 'kpi-top', 'Tahmini Bütçe'), el('div', 'kpi-value', `${totalCost.toLocaleString('tr-TR')} ₺`), el('div', 'kpi-foot', 'COTS + SRAD toplamı'));
+    const k2Top = el('div', 'kpi-top');
+    k2Top.append(el('span', '', 'Tahmini Bütçe'), wrapBomIcon('sliders'));
+    k2.append(k2Top, el('div', 'kpi-value', `${totalCost.toLocaleString('tr-TR')} ₺`), el('div', 'kpi-foot', 'COTS + SRAD toplamı'));
     const k3 = el('div', 'card kpi-card');
-    k3.append(el('div', 'kpi-top', 'Hazır / Üretilen'), el('div', 'kpi-value', `${readyCount} / ${items.length}`), el('div', 'kpi-foot', 'Tedarik ve imalat durumu'));
+    const k3Top = el('div', 'kpi-top');
+    k3Top.append(el('span', '', 'Hazır / Üretilen'), wrapBomIcon('check'));
+    k3.append(k3Top, el('div', 'kpi-value', `${readyCount} / ${items.length}`), el('div', 'kpi-foot', 'Tedarik ve imalat durumu'));
     kpiGrid.append(k1, k2, k3);
     container.append(kpiGrid);
 

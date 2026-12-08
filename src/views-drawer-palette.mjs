@@ -437,6 +437,20 @@ export function buildPaletteItems({ state, onSwitchTab, onOpenTask, onToggleThem
     iconName: 'calendar',
     run: () => onSwitchTab('shared'),
   });
+  items.push({
+    group: 'Gezinme',
+    label: 'Takım Rehberi (İletişim ve alt ekipler)',
+    hint: 'Üyeler',
+    iconName: 'users',
+    run: () => onSwitchTab('team-directory'),
+  });
+  items.push({
+    group: 'Hesap',
+    label: 'Profilim (İletişim bilgileri ve hesap)',
+    hint: 'Profil',
+    iconName: 'user',
+    run: () => onSwitchTab('profile'),
+  });
 
   if (isCaptain) {
     items.push({
@@ -605,6 +619,7 @@ export function renderKanbanBoard({ container, rows, onInspect }) {
   for (const col of columns) {
     const colRows = rows.filter((r) => col.codes.includes(r.statusInfo.code));
     const colEl = el('section', 'card kanban-col');
+    colEl.dataset.col = col.id;
     const head = el('div', 'kanban-col-head');
     head.append(el('h3', '', col.label), el('span', 'nav-count', String(colRows.length)));
     colEl.append(head);
@@ -616,6 +631,7 @@ export function renderKanbanBoard({ container, rows, onInspect }) {
       for (const r of colRows) {
         const card = el('button', 'kanban-card');
         card.type = 'button';
+        card.dataset.tone = r.statusInfo.tone;
         const top = el('div', 'shared-card-top');
         top.append(el('span', 'mono', r.task.taskCode || r.task.weekCode), el('span', '', formatShortDate(r.task.dueDate)));
         card.append(top, el('strong', '', r.task.title), el('small', 'muted-copy', `${r.member?.displayName || 'Üye'} · ${r.member?.subteam || 'Genel'}`));
