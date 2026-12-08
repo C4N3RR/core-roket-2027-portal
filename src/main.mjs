@@ -109,6 +109,8 @@ const els = {
   rolePill: document.querySelector('#role-pill'),
   commandPaletteBtn: document.querySelector('#command-palette-btn'),
   commandIcon: document.querySelector('#command-icon'),
+  profileQuickBtn: document.querySelector('#profile-quick-btn'),
+  profileQuickIcon: document.querySelector('#profile-quick-icon'),
   themeToggle: document.querySelector('#theme-toggle'),
   themeIcon: document.querySelector('#theme-toggle-icon'),
   themeLabel: document.querySelector('#theme-toggle-label'),
@@ -175,6 +177,7 @@ const els = {
   inboxView: document.querySelector('#inbox-view'),
   gatesView: document.querySelector('#gates-view'),
   engineeringView: document.querySelector('#engineering-view'),
+  profileView: document.querySelector('#profile-view'),
   modalBackdrop: document.querySelector('#modal-backdrop'),
   modalDialog: document.querySelector('#modal-dialog'),
   modalTitle: document.querySelector('#modal-title'),
@@ -348,6 +351,7 @@ function toggleTheme() {
 function hydrateStaticIcons() {
   els.signoutIcon.replaceChildren(icon('logout', 'ui-icon'));
   els.commandIcon.replaceChildren(icon('search', 'ui-icon'));
+  els.profileQuickIcon.replaceChildren(icon('user', 'ui-icon'));
   for (const slot of document.querySelectorAll('.search-icon-slot')) {
     slot.replaceChildren(icon('search', 'ui-icon'));
   }
@@ -367,6 +371,7 @@ function hideAllViews() {
   els.inboxView.hidden = true;
   els.gatesView.hidden = true;
   els.engineeringView.hidden = true;
+  els.profileView.hidden = true;
 }
 
 function resetDriveSession() {
@@ -486,9 +491,10 @@ function getNavigationTabs() {
     const awaitingReview = state.submissions.filter((s) => s.reviewStatus === 'submitted').length;
     const pendingMembers = state.members.filter((m) => m.status === 'pending').length;
     const tabs = [
-      { id: 'captain-overview', label: 'Genel Bakış', shortLabel: 'Bakış', iconName: 'dashboard', mobilePrimary: true },
+      { id: 'captain-overview', group: 'Operasyon', label: 'Genel Bakış', shortLabel: 'Bakış', iconName: 'dashboard', mobilePrimary: true },
       {
         id: 'inbox',
+        group: 'Operasyon',
         label: 'Gelen Kutusu',
         shortLabel: 'Kutu',
         iconName: 'bell',
@@ -498,6 +504,7 @@ function getNavigationTabs() {
       },
       {
         id: 'captain-submissions',
+        group: 'Operasyon',
         label: 'Teslimler',
         shortLabel: 'Teslimler',
         iconName: 'inbox',
@@ -505,12 +512,13 @@ function getNavigationTabs() {
         badgeTone: awaitingReview > 0 ? 'alert' : 'neutral',
         mobilePrimary: true,
       },
-      { id: 'captain-tasks', label: 'Görevler', shortLabel: 'Görevler', iconName: 'tasks', mobilePrimary: true },
-      { id: 'gates', label: 'Kapılar (ÖTR/KTR)', shortLabel: 'Kapılar', iconName: 'shield', mobilePrimary: true },
-      { id: 'shared', label: 'Ortak Alan', shortLabel: 'Ortak', iconName: 'calendar', mobilePrimary: false },
-      { id: 'engineering', label: 'Mühendislik', shortLabel: 'Müh.', iconName: 'scale', mobilePrimary: false },
+      { id: 'captain-tasks', group: 'Operasyon', label: 'Görevler', shortLabel: 'Görevler', iconName: 'tasks', mobilePrimary: true },
+      { id: 'gates', group: 'Mühendislik', label: 'Kapılar (ÖTR/KTR)', shortLabel: 'Kapılar', iconName: 'shield', mobilePrimary: true },
+      { id: 'engineering', group: 'Mühendislik', label: 'Mühendislik', shortLabel: 'Müh.', iconName: 'scale', mobilePrimary: false },
+      { id: 'shared', group: 'Mühendislik', label: 'Ortak Alan', shortLabel: 'Ortak', iconName: 'calendar', mobilePrimary: false },
       {
         id: 'captain-members',
+        group: 'Yönetim',
         label: 'Üyeler',
         shortLabel: 'Üyeler',
         iconName: 'users',
@@ -518,10 +526,12 @@ function getNavigationTabs() {
         badgeTone: pendingMembers > 0 ? 'alert' : 'neutral',
         mobilePrimary: false,
       },
+      { id: 'team-directory', group: 'Yönetim', label: 'Takım', shortLabel: 'Takım', iconName: 'users', mobilePrimary: false },
+      { id: 'profile', group: 'Yönetim', label: 'Profilim', shortLabel: 'Profilim', iconName: 'user', mobilePrimary: false },
     ];
     const hasOwnTasks = state.tasks.some((t) => t.assigneeId === member.id && t.published !== false);
     if (hasOwnTasks) {
-      tabs.splice(4, 0, { id: 'my-tasks', label: 'Görevlerim', shortLabel: 'Görevim', iconName: 'folder', mobilePrimary: false });
+      tabs.splice(4, 0, { id: 'my-tasks', group: 'Operasyon', label: 'Görevlerim', shortLabel: 'Görevim', iconName: 'folder', mobilePrimary: false });
     }
     return tabs;
   }
@@ -537,6 +547,7 @@ function getNavigationTabs() {
   return [
     {
       id: 'my-tasks',
+      group: 'Çalışma Alanı',
       label: 'Görevlerim',
       shortLabel: 'Görevler',
       iconName: 'tasks',
@@ -546,6 +557,7 @@ function getNavigationTabs() {
     },
     {
       id: 'inbox',
+      group: 'Çalışma Alanı',
       label: 'Gelen Kutusu',
       shortLabel: 'Kutu',
       iconName: 'bell',
@@ -553,10 +565,11 @@ function getNavigationTabs() {
       badgeTone: unreadInbox > 0 ? 'alert' : 'neutral',
       mobilePrimary: true,
     },
-    { id: 'gates', label: 'Kapılar (ÖTR/KTR)', shortLabel: 'Kapılar', iconName: 'shield', mobilePrimary: true },
-    { id: 'shared', label: 'Ortak Alan', shortLabel: 'Ortak', iconName: 'calendar', mobilePrimary: true },
-    { id: 'engineering', label: 'Mühendislik', shortLabel: 'Müh.', iconName: 'scale', mobilePrimary: true },
-    { id: 'team-directory', label: 'Takım', shortLabel: 'Takım', iconName: 'users', mobilePrimary: false },
+    { id: 'gates', group: 'Mühendislik', label: 'Kapılar (ÖTR/KTR)', shortLabel: 'Kapılar', iconName: 'shield', mobilePrimary: true },
+    { id: 'engineering', group: 'Mühendislik', label: 'Mühendislik', shortLabel: 'Müh.', iconName: 'scale', mobilePrimary: true },
+    { id: 'shared', group: 'Mühendislik', label: 'Ortak Alan', shortLabel: 'Ortak', iconName: 'calendar', mobilePrimary: true },
+    { id: 'team-directory', group: 'Takım', label: 'Takım', shortLabel: 'Takım', iconName: 'users', mobilePrimary: false },
+    { id: 'profile', group: 'Takım', label: 'Profilim', shortLabel: 'Profilim', iconName: 'user', mobilePrimary: false },
   ];
 }
 
@@ -576,6 +589,7 @@ function renderShellChrome() {
     els.topbarContext.hidden = true;
     els.rolePill.hidden = true;
     els.commandPaletteBtn.hidden = true;
+    els.profileQuickBtn.hidden = true;
     els.signoutBtn.hidden = !state.context?.authenticated;
     return;
   }
@@ -584,6 +598,7 @@ function renderShellChrome() {
   els.mobileTabbar.hidden = false;
   els.topbarContext.hidden = false;
   els.commandPaletteBtn.hidden = false;
+  els.profileQuickBtn.hidden = false;
   els.signoutBtn.hidden = false;
 
   const tabs = getNavigationTabs();
@@ -607,7 +622,12 @@ function renderShellChrome() {
     : `${activeMember.subteam || 'Üye'} · ${activeMember.displayName}`;
 
   els.sidebarNav.replaceChildren();
+  let lastGroup = '';
   for (const tab of tabs) {
+    if (tab.group && tab.group !== lastGroup) {
+      lastGroup = tab.group;
+      els.sidebarNav.append(el('div', 'sidebar-group-label', tab.group));
+    }
     const btn = el('button', 'sidebar-link');
     btn.type = 'button';
     if (tab.id === state.activeTab) {
@@ -628,15 +648,22 @@ function renderShellChrome() {
   }
 
   els.sidebarUserCard.replaceChildren();
+  const profileBtn = el('button', 'user-card-trigger');
+  profileBtn.type = 'button';
+  profileBtn.setAttribute('aria-label', 'Profilim sayfasını aç');
+  if (state.activeTab === 'profile') profileBtn.dataset.active = 'true';
+
   const cardRow = el('div', 'user-card-row');
   const avatar = el('div', 'avatar-circle', getInitials(activeMember.displayName));
   const meta = el('div', 'user-card-meta');
   meta.append(
     el('strong', '', activeMember.displayName),
-    el('small', '', activeMember.role === 'captain' ? 'Takım Kaptanı' : `${activeMember.subteam} Üyesi`),
+    el('small', '', activeMember.role === 'captain' ? 'Takım Kaptanı · Profili aç →' : `${activeMember.subteam} · Profili aç →`),
   );
   cardRow.append(avatar, meta);
-  els.sidebarUserCard.append(cardRow);
+  profileBtn.append(cardRow);
+  profileBtn.addEventListener('click', () => switchTab('profile'));
+  els.sidebarUserCard.append(profileBtn);
 
   if (activeMember.driveFolderId) {
     const driveRow = el('div', 'drive-dot-row');
@@ -882,13 +909,41 @@ function renderCaptainOverview() {
   els.overviewActions.append(weekForm, rolloverBtn, sharedBtn, assignBtn);
   els.overviewBody.replaceChildren();
 
+  const otrItems = (state.gateChecklists || []).filter((g) => g.gateCode === 'otr');
+  const otrPct = otrItems.length ? Math.round((otrItems.filter((g) => g.status === 'verified').length / otrItems.length) * 100) : 0;
+
+  // Görev Kontrolü Hazırlık Şeridi
+  const missionBanner = el('section', 'card mission-banner');
+  const missionLeft = el('div', 'mission-banner-main');
+  const missionEye = el('div', 'week-pill-badge', `Bu Hafta · ${currentWeek}`);
+  missionLeft.append(
+    missionEye,
+    el('h2', 'mission-title', 'Haftalık Görev Hazırlığı'),
+    el('p', 'muted-copy', `${completedCount} / ${scopedTasks.length} teslim tamamlandı · ${activeMembers.length} aktif üye · ÖTR %${otrPct}`),
+  );
+  const missionRight = el('div', 'mission-banner-meter');
+  missionRight.append(el('div', 'mission-pct', `%${completionPct}`));
+  const missionTrack = el('div', 'progress-track progress-track-lg');
+  const missionFill = el('div', 'progress-fill');
+  missionFill.style.width = `${completionPct}%`;
+  missionTrack.append(missionFill);
+  missionRight.append(missionTrack);
+  missionBanner.append(missionLeft, missionRight);
+  els.overviewBody.append(missionBanner);
+
   // KPI Kartları
   const kpiGrid = el('div', 'kpi-grid');
+
+  const wrapKpiIcon = (name) => {
+    const box = el('span', 'kpi-icon-box');
+    box.append(icon(name, 'ui-icon'));
+    return box;
+  };
 
   const kpi1 = el('button', 'card kpi-card');
   kpi1.type = 'button';
   const k1Top = el('div', 'kpi-top');
-  k1Top.append(el('span', '', 'Haftalık Teslim'), icon('check', 'ui-icon'));
+  k1Top.append(el('span', '', 'Haftalık Teslim'), wrapKpiIcon('check'));
   const track = el('div', 'progress-track');
   const fill = el('div', 'progress-fill');
   fill.style.width = `${completionPct}%`;
@@ -900,26 +955,24 @@ function renderCaptainOverview() {
   const kpi2 = el('button', 'card kpi-card');
   kpi2.type = 'button';
   const k2Top = el('div', 'kpi-top');
-  k2Top.append(el('span', '', 'İnceleme Bekleyen'), icon('inbox', 'ui-icon'));
+  k2Top.append(el('span', '', 'İnceleme Bekleyen'), wrapKpiIcon('inbox'));
   kpi2.append(k2Top, el('div', 'kpi-value', String(totalAwaiting)), el('div', 'kpi-foot', totalAwaiting ? 'Sağ çekmeceden hızlı incele' : 'Bekleyen teslim yok'));
   kpi2.addEventListener('click', () => {
     state.filters.status = 'submitted';
     switchTab('captain-submissions');
   });
 
-  const otrItems = (state.gateChecklists || []).filter((g) => g.gateCode === 'otr');
-  const otrPct = otrItems.length ? Math.round((otrItems.filter((g) => g.status === 'verified').length / otrItems.length) * 100) : 0;
   const kpi3 = el('button', 'card kpi-card');
   kpi3.type = 'button';
   const k3Top = el('div', 'kpi-top');
-  k3Top.append(el('span', '', 'ÖTR Kapı Hazırlığı'), icon('shield', 'ui-icon'));
+  k3Top.append(el('span', '', 'ÖTR Kapı Hazırlığı'), wrapKpiIcon('shield'));
   kpi3.append(k3Top, el('div', 'kpi-value', `%${otrPct}`), el('div', 'kpi-foot', `${otrItems.filter((g) => g.status === 'verified').length}/${otrItems.length} doğrulandı · ${attentionCount} dikkat görevi`));
   kpi3.addEventListener('click', () => switchTab('gates'));
 
   const kpi4 = el('button', 'card kpi-card');
   kpi4.type = 'button';
   const k4Top = el('div', 'kpi-top');
-  k4Top.append(el('span', '', 'Onay Bekleyen Üye'), icon('users', 'ui-icon'));
+  k4Top.append(el('span', '', 'Onay Bekleyen Üye'), wrapKpiIcon('users'));
   kpi4.append(k4Top, el('div', 'kpi-value', String(pendingMembers.length)), el('div', 'kpi-foot', `${activeMembers.length} aktif üye`));
   kpi4.addEventListener('click', () => switchTab('captain-members'));
 
@@ -992,6 +1045,7 @@ function renderCaptainOverview() {
 
   // Son Gelen Teslimler (Çekmeceyi doğrudan açar)
   const recentPanel = el('section', 'card panel-card');
+  recentPanel.dataset.bento = 'wide';
   const rpHead = el('div', 'panel-header');
   rpHead.append(el('h2', '', 'Son Gelen Teslimler'));
   const allSubsBtn = el('button', 'ghost-btn compact-btn', 'Tümünü gör →');
@@ -1161,6 +1215,7 @@ function renderMyTasks() {
       const card = el('article', 'task-card');
       card.setAttribute('role', 'listitem');
       card.dataset.taskId = task.id;
+      card.dataset.tone = statusInfo.tone;
 
       const row = el('div', 'task-row');
       const rowMain = el('div', 'task-row-main');
@@ -1672,7 +1727,84 @@ function openSharedItemModal(existingItem = null) {
   });
 }
 
-/* ------------------ ÜYE TAKIM REHBERİ ------------------ */
+/* ------------------ ÜYE TAKIM REHBERİ & KİŞİSEL PROFİL ------------------ */
+function buildDirectoryCard(person, { isPreview = false } = {}) {
+  const card = el('article', 'card directory-card-rich');
+  const head = el('div', 'directory-card-head');
+  const left = el('div', 'member-identity');
+  const avatar = el('div', 'avatar-circle', getInitials(person.displayName || 'Üye'));
+  const meta = el('div', 'member-info');
+  meta.append(
+    el('strong', '', person.displayName || 'Takım Üyesi'),
+    el('small', '', person.role === 'captain' ? `Takım Kaptanı · ${person.subteam || 'Yönetim'}` : (person.subteam || 'Genel')),
+  );
+  left.append(avatar, meta);
+  head.append(left);
+
+  if (!isPreview && person.id === state.context?.member?.id) {
+    const editSelfBtn = el('button', 'secondary-btn compact-btn', 'Düzenle');
+    editSelfBtn.type = 'button';
+    editSelfBtn.addEventListener('click', () => switchTab('profile'));
+    head.append(editSelfBtn);
+  }
+  card.append(head);
+
+  if (person.bio) {
+    card.append(el('p', 'directory-bio', person.bio));
+  }
+
+  const visible = person.contactVisible !== false;
+  const chips = el('div', 'contact-chip-list');
+  if (visible) {
+    if (person.phone) {
+      const a = el('a', 'contact-chip');
+      a.href = `tel:${person.phone.replace(/[^\d+]/g, '')}`;
+      a.append(icon('phone', 'ui-icon'), el('span', '', person.phone));
+      chips.append(a);
+    }
+    if (person.contactEmail) {
+      const a = el('a', 'contact-chip');
+      a.href = `mailto:${person.contactEmail}`;
+      a.append(icon('mail', 'ui-icon'), el('span', '', person.contactEmail));
+      chips.append(a);
+    }
+    if (person.discordHandle) {
+      const s = el('span', 'contact-chip');
+      s.append(icon('comment', 'ui-icon'), el('span', '', `Discord: ${person.discordHandle}`));
+      chips.append(s);
+    }
+    if (person.githubUrl) {
+      const a = el('a', 'contact-chip');
+      a.href = person.githubUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.append(icon('external', 'ui-icon'), el('span', '', 'GitHub'));
+      chips.append(a);
+    }
+    if (person.linkedinUrl) {
+      const a = el('a', 'contact-chip');
+      a.href = person.linkedinUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.append(icon('external', 'ui-icon'), el('span', '', 'LinkedIn'));
+      chips.append(a);
+    }
+  }
+
+  if (chips.childElementCount > 0) {
+    card.append(chips);
+  } else {
+    card.append(
+      el(
+        'p',
+        'muted-copy',
+        visible ? 'İletişim bilgisi henüz eklenmemiş.' : 'İletişim bilgileri üye tercihiyle gizli.',
+      ),
+    );
+  }
+  return card;
+}
+
 function renderTeamDirectory() {
   els.teamDirectoryList.replaceChildren();
   const dir = state.teamDirectory || [];
@@ -1696,20 +1828,255 @@ function renderTeamDirectory() {
     const grid = el('div', 'directory-grid');
 
     for (const p of people) {
-      const card = el('article', 'card directory-card');
-      const avatar = el('div', 'avatar-circle', getInitials(p.displayName));
-      const meta = el('div', 'member-info');
-      meta.append(
-        el('strong', '', p.displayName),
-        el('small', '', p.role === 'captain' ? 'Takım Kaptanı' : p.subteam),
-      );
-      card.append(avatar, meta);
-      grid.append(card);
+      grid.append(buildDirectoryCard(p));
     }
 
     groupWrap.append(grid);
     els.teamDirectoryList.append(groupWrap);
   }
+}
+
+function renderProfileView() {
+  const member = state.context?.member;
+  els.profileView.replaceChildren();
+  if (!member) return;
+
+  const header = el('div', 'section-header');
+  const headLeft = el('div');
+  headLeft.append(
+    el('h1', '', 'Profilim'),
+    el('p', 'section-caption', 'Kişisel bilgilerini ve takım içi iletişim kanallarını yönet'),
+  );
+  headLeft.firstChild.id = 'profile-heading';
+
+  const dirBtn = el('button', 'secondary-btn');
+  dirBtn.type = 'button';
+  dirBtn.append(icon('users', 'ui-icon'), el('span', '', 'Takım Rehberini Gör'));
+  dirBtn.addEventListener('click', () => switchTab('team-directory'));
+  header.append(headLeft, dirBtn);
+  els.profileView.append(header);
+
+  const layout = el('div', 'profile-grid');
+  const mainCol = el('div', 'profile-main-col');
+  const sideCol = el('div', 'profile-side-col');
+
+  // Üst Profil Özeti ve Drive Durumu Kartı
+  const heroCard = el('section', 'card profile-hero-card');
+  const heroRow = el('div', 'member-identity');
+  const lgAvatar = el('div', 'avatar-circle avatar-circle-lg', getInitials(member.displayName));
+  const heroMeta = el('div', 'member-info');
+  const pillRow = el('div', 'row-actions');
+  const roleBadge = el('span', 'status-pill', member.role === 'captain' ? 'Takım Kaptanı' : 'Takım Üyesi');
+  roleBadge.dataset.tone = 'approved';
+  const subBadge = el('span', 'meta-pill', member.subteam || 'Genel');
+  pillRow.append(roleBadge, subBadge);
+  heroMeta.append(
+    el('h2', '', member.displayName),
+    el('small', 'mono', member.email || ''),
+    pillRow,
+  );
+  heroRow.append(lgAvatar, heroMeta);
+  heroCard.append(heroRow);
+
+  const driveBox = el('div', 'profile-drive-row');
+  const driveInfo = el('div', 'member-info');
+  const isConnected = state.drive.folderVerified && hasValidDriveToken();
+  driveInfo.append(
+    el('span', 'detail-label', 'Kişisel Drive Teslim Klasörü'),
+    el(
+      'small',
+      '',
+      member.driveFolderId
+        ? `${member.driveFolderLabel || member.driveFolderId} · ${isConnected ? 'Doğrulandı ve bağlı' : member.pickerBoundAt ? 'Hazır' : 'İlk teslimde bağlanacak'}`
+        : 'Henüz atanmış Drive teslim klasörü yok',
+    ),
+  );
+  driveBox.append(driveInfo);
+  if (member.driveFolderId && !isConnected) {
+    const bindBtn = el('button', 'secondary-btn compact-btn', 'Klasörü bağla');
+    bindBtn.type = 'button';
+    bindBtn.addEventListener('click', async () => {
+      bindBtn.disabled = true;
+      try {
+        await ensureAssignedFolderConnected();
+        showToast('Kişisel Drive klasörün bağlandı.', 'success');
+        renderProfileView();
+      } catch (err) {
+        showBanner(err.message, 'error');
+        bindBtn.disabled = false;
+      }
+    });
+    driveBox.append(bindBtn);
+  }
+  heroCard.append(driveBox);
+  mainCol.append(heroCard);
+
+  // Düzenlenebilir İletişim & Biyografi Formu
+  const formCard = el('form', 'card panel-card');
+  formCard.append(el('h2', '', 'İletişim ve Ulaşılabilirlik Bilgileri'));
+  const grid = el('div', 'form-grid');
+
+  const nameLabel = el('label', 'span-full', 'Ad Soyad');
+  const nameInput = document.createElement('input');
+  nameInput.required = true;
+  nameInput.minLength = 2;
+  nameInput.maxLength = 80;
+  nameInput.value = member.displayName || '';
+  nameLabel.append(nameInput);
+
+  const bioLabel = el('label', 'span-full', 'Görev / Uzmanlık Notu');
+  const bioInput = document.createElement('input');
+  bioInput.maxLength = 240;
+  bioInput.placeholder = 'Örn. Aviyonik PCB tasarım, LoRa telemetri ve kurtarma algoritması';
+  bioInput.value = member.bio || '';
+  bioLabel.append(bioInput);
+
+  const emailLabel = el('label', 'span-full', 'İletişim E-postası (Takım üyelerine açık)');
+  const emailRow = el('div', 'profile-input-with-btn');
+  const emailInput = document.createElement('input');
+  emailInput.type = 'email';
+  emailInput.maxLength = 120;
+  emailInput.placeholder = 'ornek@example.com';
+  emailInput.value = member.contactEmail || '';
+  const fillEmailBtn = el('button', 'secondary-btn compact-btn', 'Giriş e-postamı kullan');
+  fillEmailBtn.type = 'button';
+  fillEmailBtn.addEventListener('click', () => {
+    emailInput.value = member.email || '';
+    updatePreview();
+  });
+  emailRow.append(emailInput, fillEmailBtn);
+  emailLabel.append(emailRow);
+
+  const phoneLabel = el('label', '', 'Telefon / WhatsApp');
+  const phoneInput = document.createElement('input');
+  phoneInput.type = 'tel';
+  phoneInput.maxLength = 30;
+  phoneInput.placeholder = '+90 5XX XXX XX XX';
+  phoneInput.value = member.phone || '';
+  phoneLabel.append(phoneInput);
+
+  const discordLabel = el('label', '', 'Discord Kullanıcı Adı');
+  const discordInput = document.createElement('input');
+  discordInput.maxLength = 60;
+  discordInput.placeholder = 'kullaniciadi';
+  discordInput.value = member.discordHandle || '';
+  discordLabel.append(discordInput);
+
+  const githubLabel = el('label', '', 'GitHub Profili');
+  const githubInput = document.createElement('input');
+  githubInput.type = 'url';
+  githubInput.maxLength = 200;
+  githubInput.placeholder = 'https://github.com/...';
+  githubInput.value = member.githubUrl || '';
+  githubLabel.append(githubInput);
+
+  const linkedinLabel = el('label', '', 'LinkedIn Profili');
+  const linkedinInput = document.createElement('input');
+  linkedinInput.type = 'url';
+  linkedinInput.maxLength = 200;
+  linkedinInput.placeholder = 'https://linkedin.com/in/...';
+  linkedinInput.value = member.linkedinUrl || '';
+  linkedinLabel.append(linkedinInput);
+
+  const visLabel = el('label', 'checkbox-label span-full');
+  const visCheck = document.createElement('input');
+  visCheck.type = 'checkbox';
+  visCheck.checked = member.contactVisible !== false;
+  visLabel.append(visCheck, el('span', '', 'İletişim bilgilerim Takım sayfasında diğer üyelere görünsün'));
+
+  const footer = el('div', 'modal-footer span-full');
+  const saveBtn = el('button', 'primary-btn', 'Profili kaydet');
+  saveBtn.type = 'submit';
+  footer.append(saveBtn);
+
+  grid.append(nameLabel, bioLabel, emailLabel, phoneLabel, discordLabel, githubLabel, linkedinLabel, visLabel, footer);
+  formCard.append(grid);
+  mainCol.append(formCard);
+
+  // Canlı Önizleme Kartı
+  const previewCard = el('section', 'card panel-card');
+  previewCard.append(
+    el('h2', '', 'Takım Rehberinde Görünümün'),
+    el('p', 'section-caption', 'Diğer takım üyeleri Takım sekmesinde seni bu kartla görür.'),
+  );
+  const previewSlot = el('div');
+  previewCard.append(previewSlot);
+  sideCol.append(previewCard);
+
+  function getDraftProfile() {
+    return {
+      id: member.id,
+      displayName: nameInput.value.trim() || member.displayName,
+      subteam: member.subteam,
+      role: member.role,
+      bio: bioInput.value.trim(),
+      contactEmail: emailInput.value.trim(),
+      phone: phoneInput.value.trim(),
+      discordHandle: discordInput.value.trim(),
+      githubUrl: githubInput.value.trim(),
+      linkedinUrl: linkedinInput.value.trim(),
+      contactVisible: visCheck.checked,
+    };
+  }
+
+  function updatePreview() {
+    previewSlot.replaceChildren(buildDirectoryCard(getDraftProfile(), { isPreview: true }));
+  }
+
+  for (const inp of [nameInput, bioInput, emailInput, phoneInput, discordInput, githubInput, linkedinInput]) {
+    inp.addEventListener('input', updatePreview);
+  }
+  visCheck.addEventListener('change', updatePreview);
+  updatePreview();
+
+  formCard.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    saveBtn.disabled = true;
+    try {
+      const draft = getDraftProfile();
+      const saved = await state.backend.updateMyProfile(draft);
+      Object.assign(state.context.member, {
+        displayName: saved.displayName ?? draft.displayName,
+        phone: saved.phone ?? draft.phone,
+        contactEmail: saved.contactEmail ?? draft.contactEmail,
+        bio: saved.bio ?? draft.bio,
+        discordHandle: saved.discordHandle ?? draft.discordHandle,
+        githubUrl: saved.githubUrl ?? draft.githubUrl,
+        linkedinUrl: saved.linkedinUrl ?? draft.linkedinUrl,
+        contactVisible: saved.contactVisible !== false,
+      });
+
+      const dirIdx = state.teamDirectory.findIndex((p) => p.id === member.id);
+      const dirEntry = {
+        id: member.id,
+        displayName: state.context.member.displayName,
+        subteam: member.subteam,
+        role: member.role,
+        bio: state.context.member.bio,
+        contactVisible: state.context.member.contactVisible,
+        contactEmail: state.context.member.contactVisible ? state.context.member.contactEmail : '',
+        phone: state.context.member.contactVisible ? state.context.member.phone : '',
+        discordHandle: state.context.member.contactVisible ? state.context.member.discordHandle : '',
+        githubUrl: state.context.member.contactVisible ? state.context.member.githubUrl : '',
+        linkedinUrl: state.context.member.contactVisible ? state.context.member.linkedinUrl : '',
+      };
+      if (dirIdx >= 0) state.teamDirectory[dirIdx] = dirEntry;
+      else state.teamDirectory.push(dirEntry);
+
+      const mIdx = state.members.findIndex((m) => m.id === member.id);
+      if (mIdx >= 0) Object.assign(state.members[mIdx], state.context.member);
+
+      renderShellChrome();
+      renderProfileView();
+      showToast('Profil bilgilerin kaydedildi.', 'success');
+    } catch (err) {
+      showBanner(err.message, 'error');
+      saveBtn.disabled = false;
+    }
+  });
+
+  layout.append(mainCol, sideCol);
+  els.profileView.append(layout);
 }
 
 /* ------------------ KAPTAN TESLİMLER (TABLO + KANBAN + TAKVİM) ------------------ */
@@ -2262,6 +2629,7 @@ function renderCaptainTasks() {
     const comments = state.taskComments.filter((c) => c.taskId === task.id);
 
     const card = el('article', 'task-card');
+    card.dataset.tone = statusInfo.tone;
     const row = el('div', 'task-row');
     const main = el('div', 'task-row-main');
 
@@ -2637,6 +3005,10 @@ function renderActiveSection() {
       renderTeamDirectory();
       els.teamDirectoryView.hidden = false;
       break;
+    case 'profile':
+      renderProfileView();
+      els.profileView.hidden = false;
+      break;
     case 'captain-submissions':
       renderCaptainSubmissions();
       els.captainSubmissionsView.hidden = false;
@@ -2700,6 +3072,7 @@ async function refreshSession() {
 
 function bindEvents() {
   els.themeToggle.addEventListener('click', toggleTheme);
+  els.profileQuickBtn.addEventListener('click', () => switchTab('profile'));
   els.commandPaletteBtn.addEventListener('click', openCommandPalette);
   els.paletteCloseBtn.addEventListener('click', closeCommandPalette);
   els.paletteInput.addEventListener('input', () => {
