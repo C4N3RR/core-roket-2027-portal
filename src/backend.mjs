@@ -243,6 +243,44 @@ function mapRiskItemFromDb(row) {
   };
 }
 
+function mapDriveDocumentFromDb(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description ?? '',
+    folderPath: row.folder_path ?? row.folderPath ?? 'Genel',
+    category: row.category ?? 'other',
+    driveFileId: row.drive_file_id ?? row.driveFileId ?? '',
+    driveUrl: row.drive_url ?? row.driveUrl ?? '',
+    mimeType: row.mime_type ?? row.mimeType ?? 'application/pdf',
+    fileSizeBytes: Number(row.file_size_bytes ?? row.fileSizeBytes ?? 0),
+    gateTags: Array.isArray(row.gate_tags ?? row.gateTags) ? (row.gate_tags ?? row.gateTags) : [],
+    subteamScope: row.subteam_scope ?? row.subteamScope ?? 'Tüm Takım',
+    pinned: Boolean(row.pinned),
+    sortOrder: Number(row.sort_order ?? row.sortOrder ?? 100),
+    createdAt: row.created_at ?? row.createdAt ?? null,
+    updatedAt: row.updated_at ?? row.updatedAt ?? null,
+  };
+}
+
+function toDriveDocumentDbPayload(docInput) {
+  return {
+    title: docInput.title.trim(),
+    description: (docInput.description || '').trim(),
+    folder_path: (docInput.folderPath || 'Genel').trim(),
+    category: docInput.category || 'other',
+    drive_file_id: docInput.driveFileId?.trim() || null,
+    drive_url: docInput.driveUrl.trim(),
+    mime_type: (docInput.mimeType || 'application/pdf').trim(),
+    file_size_bytes: Math.max(0, Number(docInput.fileSizeBytes ?? 0)),
+    gate_tags: Array.isArray(docInput.gateTags) ? docInput.gateTags : [],
+    subteam_scope: (docInput.subteamScope || 'Tüm Takım').trim(),
+    pinned: Boolean(docInput.pinned),
+    sort_order: Number(docInput.sortOrder ?? 100),
+    updated_at: new Date().toISOString(),
+  };
+}
+
 function toTaskDbPayload(taskInput) {
   return {
     task_code: taskInput.taskCode?.trim() || null,
@@ -507,6 +545,7 @@ export class SupabasePortalBackend {
       this.#rest('/rest/v1/test_logs?select=*&order=test_date.desc'),
       this.#rest('/rest/v1/risk_items?select=*&order=updated_at.desc'),
       this.#rest('/rest/v1/onboarding_progress?select=step_key,completed_at'),
+      this.#rest('/rest/v1/drive_documents?select=*&order=pinned.desc,sort_order.asc,title.asc'),
     ];
     if (role === 'captain') {
       requests.push(this.#rest('/rest/v1/members?select=*&order=display_name.asc'));
@@ -524,6 +563,7 @@ export class SupabasePortalBackend {
       testLogs,
       riskItems,
       onboardingRows,
+      driveDocuments,
       members = [],
     ] = await Promise.all(requests);
 
@@ -540,6 +580,7 @@ export class SupabasePortalBackend {
       testLogs: (testLogs ?? []).map(mapTestLogFromDb),
       riskItems: (riskItems ?? []).map(mapRiskItemFromDb),
       onboardingSteps: (onboardingRows ?? []).map((r) => r.step_key),
+      driveDocuments: (driveDocuments ?? []).map(mapDriveDocumentFromDb),
       members: (members ?? []).map(mapMemberFromDb),
     };
   }
@@ -891,6 +932,30 @@ export class SupabasePortalBackend {
     });
   }
 
+  async saveDriveDocument(docInput) {
+    const dbPayload = toDriveDocumentDbPayload(docInput);
+    if (docInput.id) {
+      const rows = await this.#rest(`/rest/v1/drive_documents?id=eq.${encodeURIComponent(docInput.id)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(dbPayload),
+      });
+      return mapDriveDocumentFromDb(rows[0]);
+    }
+    const rows = await this.#rest('/rest/v1/drive_documents', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(dbPayload),
+    });
+    return mapDriveDocumentFromDb(rows[0]);
+  }
+
+  async deleteDriveDocument(docId) {
+    await this.#rest(`/rest/v1/drive_documents?id=eq.${encodeURIComponent(docId)}`, {
+      method: 'DELETE',
+    });
+  }
+
   async updateActiveWeek(weekCode) {
     return this.#rest('/rest/v1/rpc/update_portal_week', {
       method: 'POST',
@@ -1021,6 +1086,7 @@ export class LocalApiPortalBackend {
       this.#api('/api/tests'),
       this.#api('/api/risks'),
       this.#api('/api/onboarding'),
+      this.#api('/api/documents'),
     ];
     if (role === 'captain') {
       requests.push(this.#api('/api/members'));
@@ -1038,6 +1104,7 @@ export class LocalApiPortalBackend {
       testsRes,
       risksRes,
       onboardRes,
+      docsRes,
       membersRes,
     ] = await Promise.all(requests);
 
@@ -1054,6 +1121,7 @@ export class LocalApiPortalBackend {
       testLogs: (testsRes.tests ?? []).map(mapTestLogFromDb),
       riskItems: (risksRes.risks ?? []).map(mapRiskItemFromDb),
       onboardingSteps: onboardRes.steps ?? [],
+      driveDocuments: (docsRes.documents ?? []).map(mapDriveDocumentFromDb),
       members: (membersRes?.members ?? []).map(mapMemberFromDb),
     };
   }
@@ -1232,6 +1300,23 @@ export class LocalApiPortalBackend {
 
   async deleteSharedItem(itemId) {
     await this.#api(`/api/shared-items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async saveDriveDocument(docInput) {
+    const res = await this.#api(
+      docInput.id ? `/api/documents/${encodeURIComponent(docInput.id)}` : '/api/documents',
+      {
+        method: docInput.id ? 'PATCH' : 'POST',
+        body: JSON.stringify(docInput),
+      },
+    );
+    return mapDriveDocumentFromDb(res.document);
+  }
+
+  async deleteDriveDocument(docId) {
+    await this.#api(`/api/documents/${encodeURIComponent(docId)}`, {
       method: 'DELETE',
     });
   }
