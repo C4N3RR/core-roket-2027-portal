@@ -9,13 +9,16 @@ import {
   verifyAssignedFolder,
 } from '../src/drive.mjs';
 import {
+  DRIVE_ROOT_FOLDERS,
   SUBTEAM_OPTIONS,
+  buildDocumentFolderTree,
   buildMonthGrid,
   computeCountdown,
   computeRiskLevel,
   computeTaskStatus,
   extractDriveFolderId,
   extractDriveResourceInfo,
+  filterDocumentsBySelection,
   generateTaskCodePrefix,
   getSubteamTone,
   groupMemberTasks,
@@ -987,4 +990,71 @@ test('SUBTEAM_OPTIONS organizasyon şemasındaki 8 benzersiz alt ekibi tekilleş
   assert.equal(getSubteamTone('Özgün Ayrılma'), 'emerald');
   assert.equal(getSubteamTone('PCB'), 'teal');
   assert.equal(getSubteamTone('Haberleşme'), 'sky');
+});
+
+test('Drive klasör ağacı (buildDocumentFolderTree & filterDocumentsBySelection) doğru gruplar ve filtreler', () => {
+  const sampleDocs = [
+    { id: '1', title: 'EK-10 Hibrit Motor', folderPath: '02 - Şartnameler ve Raporlar / Ekler', gateTags: ['ktr'], pinned: false, sortOrder: 30 },
+    { id: '2', title: 'EK-2 Altimetre', folderPath: '02 - Şartnameler ve Raporlar / Ekler', gateTags: ['otr', 'ktr'], pinned: false, sortOrder: 20 },
+    { id: '3', title: 'Yarışma Şartnamesi', folderPath: '02 - Şartnameler ve Raporlar / Şartname', gateTags: ['otr', 'ktr', 'ahr'], pinned: true, sortOrder: 1 },
+    { id: '4', title: 'Organizasyon Şeması', folderPath: '01 - Genel Bilgilendirme', gateTags: [], pinned: false, sortOrder: 10 },
+  ];
+
+  const tree = buildDocumentFolderTree(sampleDocs);
+  assert.equal(tree.roots.length, 2);
+  // Doğal sayısal sıralama: 01 önce, 02 sonra
+  assert.equal(tree.roots[0].name, '01 - Genel Bilgilendirme');
+  assert.equal(tree.roots[0].totalCount, 1);
+  assert.equal(tree.roots[1].name, '02 - Şartnameler ve Raporlar');
+  assert.equal(tree.roots[1].totalCount, 3);
+  assert.equal(tree.roots[1].children.length, 2);
+  assert.equal(tree.roots[1].children[0].name, 'Ekler');
+  assert.equal(tree.roots[1].children[0].totalCount, 2);
+
+  // Kök görünüm: ana klasörler + öne çıkanlar
+  const rootRes = filterDocumentsBySelection(sampleDocs, { selectedFolder: '__root__' });
+  assert.equal(rootRes.subfolders.length, 2);
+  assert.deepEqual(rootRes.visibleDocs.map((d) => d.id), ['3']);
+
+  // Üst klasör seçimi: alt klasörler + tüm alt belgeler (sortOrder'a göre)
+  const parentRes = filterDocumentsBySelection(sampleDocs, { selectedFolder: '02 - Şartnameler ve Raporlar' });
+  assert.equal(parentRes.subfolders.length, 2);
+  assert.deepEqual(parentRes.visibleDocs.map((d) => d.id), ['3', '2', '1']);
+
+  // Yaprak klasör seçimi: sadece doğrudan o klasördeki belgeler
+  const leafRes = filterDocumentsBySelection(sampleDocs, { selectedFolder: '02 - Şartnameler ve Raporlar / Ekler' });
+  assert.equal(leafRes.subfolders.length, 0);
+  assert.deepEqual(leafRes.visibleDocs.map((d) => d.id), ['2', '1']);
+
+  // Arama tüm klasörler arasında çalışır
+  const searchRes = filterDocumentsBySelection(sampleDocs, { selectedFolder: '01 - Genel Bilgilendirme', query: 'EK-2' });
+  assert.equal(searchRes.isSearching, true);
+  assert.deepEqual(searchRes.visibleDocs.map((d) => d.id), ['2']);
+
+  // Kapı süzgeci ağaç sayılarını ve görünen dosyaları kapsamlandırır
+  const gateRes = filterDocumentsBySelection(sampleDocs, { gateFilter: 'otr', baseFolders: DRIVE_ROOT_FOLDERS });
+  assert.equal(gateRes.isSearching, true);
+  assert.equal(gateRes.tree.roots.length, 1);
+  assert.equal(gateRes.tree.roots[0].totalCount, 2);
+
+  // Temel 7 ana klasör (01–07) belge içermese bile normal gezinmede ağacın kökünde görünür, aramada gizlenir
+  assert.equal(DRIVE_ROOT_FOLDERS.length, 7);
+  assert.ok(DRIVE_ROOT_FOLDERS[0].startsWith('01 - '));
+  assert.ok(DRIVE_ROOT_FOLDERS[6].startsWith('07 - '));
+  const fullRoot = filterDocumentsBySelection(sampleDocs, {
+    selectedFolder: '__root__',
+    baseFolders: DRIVE_ROOT_FOLDERS,
+  });
+  assert.equal(fullRoot.subfolders.length, 7);
+  assert.equal(fullRoot.tree.roots.length, 7);
+  assert.deepEqual(
+    fullRoot.subfolders.map((f) => f.name.slice(0, 2)),
+    ['01', '02', '03', '04', '05', '06', '07'],
+  );
+
+  const searchWithBase = filterDocumentsBySelection(sampleDocs, {
+    query: 'EK-2',
+    baseFolders: DRIVE_ROOT_FOLDERS,
+  });
+  assert.equal(searchWithBase.tree.roots.length, 1);
 });
