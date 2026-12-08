@@ -2,6 +2,7 @@
 
 import { icon } from './icons.mjs';
 import {
+  DOC_CATEGORY_LABELS,
   GATE_META,
   GATE_STATUS_META,
   ONBOARDING_STEPS,
@@ -11,7 +12,9 @@ import {
   TEST_RESULT_META,
   buildBomCsv,
   computeRiskLevel,
+  formatBytes,
   formatShortDate,
+  getFileTypeBadge,
 } from './ui-helpers.mjs';
 
 function el(tag, className = '', text = '') {
@@ -21,13 +24,34 @@ function el(tag, className = '', text = '') {
   return node;
 }
 
+function populateSubteamSelect(selectEl, currentValue, fallbackValue) {
+  for (const opt of SUBTEAM_OPTIONS) selectEl.append(new Option(opt, opt));
+  const target = currentValue || fallbackValue;
+  if (target && !SUBTEAM_OPTIONS.includes(target)) {
+    selectEl.append(new Option(target, target));
+  }
+  selectEl.value = target;
+}
+
 /* ------------------ YARIŞMA KAPILARI (ÖTR · KTR · AHR · SAHA) ------------------ */
-export function renderGatesView({ container, state, openModal, closeModal, onShowToast, onShowBanner }) {
+export function renderGatesView({
+  container,
+  state,
+  activeDocUrl = '',
+  onOpenDocument,
+  onSwitchTab,
+  openModal,
+  closeModal,
+  onShowToast,
+  onShowBanner,
+}) {
   container.replaceChildren();
   const isCaptain = state.context?.member?.role === 'captain';
   const activeGate = state.activeGateCode || 'otr';
   const subteamFilter = state.gateSubteamFilter || 'all';
+  const gateDocsTab = state.gateDocsTab || 'all';
   const allItems = state.gateChecklists || [];
+  const activeGateMeta = GATE_META.find((g) => g.id === activeGate) || GATE_META[0];
 
   const header = el('div', 'section-header');
   const left = el('div');
@@ -66,11 +90,122 @@ export function renderGatesView({ container, state, openModal, closeModal, onSho
     card.append(top, el('div', 'kpi-value', `%${pct}`), track, el('div', 'kpi-foot', `${doneCount} / ${items.length} madde doğrulandı`));
     card.addEventListener('click', () => {
       state.activeGateCode = g.id;
-      renderGatesView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+      renderGatesView({ container, state, activeDocUrl, onOpenDocument, onSwitchTab, openModal, closeModal, onShowToast, onShowBanner });
     });
     kpiGrid.append(card);
   }
   container.append(kpiGrid);
+
+  // Bu Kapı İçin Drive Referans Belgeleri (Şartname, Ekler, Şablonlar ve Geçmiş Raporlar)
+  const gateDocs = (state.driveDocuments || []).filter((doc) => (doc.gateTags || []).includes(activeGate));
+  if (gateDocs.length > 0) {
+    const docsPanel = el('section', 'card panel-card gate-docs-panel');
+    const dpHead = el('div', 'panel-header');
+    const dpTitleWrap = el('div', 'gate-docs-title-wrap');
+    dpTitleWrap.append(
+      icon('folderOpen', 'ui-icon'),
+      el('h2', '', `${activeGateMeta.shortLabel} İçin Drive Belgeleri (${gateDocs.length})`),
+    );
+    const allDocsBtn = el('button', 'ghost-btn compact-btn', 'Tüm Drive Belgeleri →');
+    allDocsBtn.type = 'button';
+    if (onSwitchTab) {
+      allDocsBtn.addEventListener('click', () => onSwitchTab('documents'));
+    }
+    dpHead.append(dpTitleWrap, allDocsBtn);
+    docsPanel.append(dpHead);
+
+    const docGroups = [
+      { id: 'all', label: `Tümü (${gateDocs.length})`, match: () => true },
+      {
+        id: 'rules',
+        label: 'Şartname & Ekler',
+        match: (d) => d.category === 'spec' || d.category === 'annex',
+      },
+      {
+        id: 'template',
+        label: 'Şablonlar',
+        match: (d) => d.category === 'template',
+      },
+      {
+        id: 'past_report',
+        label: 'Geçmiş Raporlar',
+        match: (d) => d.category === 'past_report',
+      },
+      {
+        id: 'training',
+        label: 'Eğitim & Kaynak',
+        match: (d) => d.category === 'training' || d.category === 'general',
+      },
+    ];
+
+    const docTabBar = el('div', 'filter-pills');
+    for (const grp of docGroups) {
+      const cnt = gateDocs.filter(grp.match).length;
+      if (grp.id !== 'all' && cnt === 0) continue;
+      const pill = el('button', 'filter-pill', grp.id === 'all' ? grp.label : `${grp.label} (${cnt})`);
+      pill.type = 'button';
+      pill.setAttribute('aria-pressed', String(gateDocsTab === grp.id));
+      pill.addEventListener('click', () => {
+        state.gateDocsTab = grp.id;
+        renderGatesView({ container, state, activeDocUrl, onOpenDocument, onSwitchTab, openModal, closeModal, onShowToast, onShowBanner });
+      });
+      docTabBar.append(pill);
+    }
+    docsPanel.append(docTabBar);
+
+    const activeGroup = docGroups.find((g) => g.id === gateDocsTab) || docGroups[0];
+    const shownDocs = gateDocs.filter(activeGroup.match);
+
+    const docStrip = el('div', 'gate-docs-grid');
+    for (const doc of shownDocs) {
+      const badge = getFileTypeBadge(doc.mimeType, doc.driveUrl);
+      const itemBtn = el('div', 'gate-doc-card');
+      if (activeDocUrl && activeDocUrl === doc.driveUrl) {
+        itemBtn.dataset.active = 'true';
+      }
+
+      const mainClick = el('button', 'gate-doc-main');
+      mainClick.type = 'button';
+      const topRow = el('div', 'shared-card-top');
+      const tb = el('span', 'doc-type-badge', badge.label);
+      tb.dataset.tone = badge.tone;
+      topRow.append(
+        tb,
+        el('span', 'muted-copy', doc.fileSizeBytes > 0 ? formatBytes(doc.fileSizeBytes) : (DOC_CATEGORY_LABELS[doc.category] || '')),
+      );
+      mainClick.append(
+        topRow,
+        el('strong', '', doc.title),
+        el('small', 'muted-copy', `${doc.subteamScope || 'Tüm Takım'} · ${doc.folderPath || 'Drive'}`),
+      );
+      mainClick.addEventListener('click', () => {
+        onOpenDocument?.({
+          ...doc,
+          subtitle: `${activeGateMeta.shortLabel} · ${DOC_CATEGORY_LABELS[doc.category] || 'Drive'}`,
+        });
+      });
+
+      const fsBtn = el('button', 'ghost-btn icon-only-btn gate-doc-fs');
+      fsBtn.type = 'button';
+      fsBtn.setAttribute('aria-label', `${doc.title} tam ekran aç`);
+      fsBtn.title = 'Tam ekran aç';
+      fsBtn.append(icon('maximize', 'ui-icon'));
+      fsBtn.addEventListener('click', () => {
+        onOpenDocument?.(
+          {
+            ...doc,
+            subtitle: `${activeGateMeta.shortLabel} · ${DOC_CATEGORY_LABELS[doc.category] || 'Drive'}`,
+          },
+          { fullscreen: true },
+        );
+      });
+
+      itemBtn.append(mainClick, fsBtn);
+      docStrip.append(itemBtn);
+    }
+    docsPanel.append(docStrip);
+    container.append(docsPanel);
+  }
 
   // Alt Ekip Filtresi
   const subBar = el('div', 'filter-pills');
@@ -81,7 +216,7 @@ export function renderGatesView({ container, state, openModal, closeModal, onSho
     pill.setAttribute('aria-pressed', String(subteamFilter === st));
     pill.addEventListener('click', () => {
       state.gateSubteamFilter = st;
-      renderGatesView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+      renderGatesView({ container, state, activeDocUrl, onOpenDocument, onSwitchTab, openModal, closeModal, onShowToast, onShowBanner });
     });
     subBar.append(pill);
   }
@@ -107,11 +242,24 @@ export function renderGatesView({ container, state, openModal, closeModal, onSho
       meta.append(stPill);
       if (item.notes) meta.append(el('span', '', `· ${item.notes}`));
       if (item.evidenceUrl) {
-        const link = el('a', 'table-link', 'Kanıtı aç →');
-        link.href = item.evidenceUrl;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        meta.append(link);
+        if (onOpenDocument) {
+          const evBtn = el('button', 'table-link link-as-btn', 'Kanıtı incele →');
+          evBtn.type = 'button';
+          evBtn.addEventListener('click', () => {
+            onOpenDocument({
+              title: `${item.title} (Kanıt)`,
+              url: item.evidenceUrl,
+              subtitle: `${activeGateMeta.shortLabel} · ${item.subteam || 'Genel'}`,
+            });
+          });
+          meta.append(evBtn);
+        } else {
+          const link = el('a', 'table-link', 'Kanıtı aç →');
+          link.href = item.evidenceUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          meta.append(link);
+        }
       }
       main.append(titleLine, meta);
 
@@ -132,7 +280,7 @@ export function renderGatesView({ container, state, openModal, closeModal, onSho
           const idx = state.gateChecklists.findIndex((g) => g.id === updated.id);
           if (idx >= 0) state.gateChecklists[idx] = updated;
           onShowToast('Kapı maddesi güncellendi.', 'success');
-          renderGatesView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+          renderGatesView({ container, state, activeDocUrl, onOpenDocument, onSwitchTab, openModal, closeModal, onShowToast, onShowBanner });
         } catch (err) {
           onShowBanner(err.message, 'error');
           statusSel.disabled = false;
@@ -152,7 +300,7 @@ export function renderGatesView({ container, state, openModal, closeModal, onSho
           await state.backend.deleteGateItem(item.id);
           state.gateChecklists = state.gateChecklists.filter((g) => g.id !== item.id);
           onShowToast('Kapı maddesi silindi.', 'info');
-          renderGatesView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+          renderGatesView({ container, state, activeDocUrl, onOpenDocument, onSwitchTab, openModal, closeModal, onShowToast, onShowBanner });
         });
         actions.append(delBtn);
       }
@@ -176,8 +324,7 @@ export function renderGatesView({ container, state, openModal, closeModal, onSho
 
       const sLbl = el('label', '', 'Sorumlu Alt Ekip');
       const sSel = document.createElement('select');
-      for (const opt of SUBTEAM_OPTIONS) sSel.append(new Option(opt, opt));
-      sSel.value = existing?.subteam || 'Genel';
+      populateSubteamSelect(sSel, existing?.subteam, 'Genel');
       sSel.disabled = Boolean(existing && !isCaptain);
       sLbl.append(sSel);
 
@@ -234,7 +381,7 @@ export function renderGatesView({ container, state, openModal, closeModal, onSho
           else state.gateChecklists.push(saved);
           closeModal();
           onShowToast('Kapı maddesi kaydedildi.', 'success');
-          renderGatesView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+          renderGatesView({ container, state, activeDocUrl, onOpenDocument, onSwitchTab, openModal, closeModal, onShowToast, onShowBanner });
         } catch (err) {
           onShowBanner(err.message, 'error');
         } finally {
@@ -247,7 +394,7 @@ export function renderGatesView({ container, state, openModal, closeModal, onSho
 }
 
 /* ------------------ MÜHENDİSLİK MERKEZİ (BOM · TEST · RİSK · ORYANTASYON) ------------------ */
-export function renderEngineeringView({ container, state, openModal, closeModal, onShowToast, onShowBanner }) {
+export function renderEngineeringView({ container, state, onOpenDocument, openModal, closeModal, onShowToast, onShowBanner }) {
   container.replaceChildren();
   const subTab = state.engineeringTab || 'bom';
   const isCaptain = state.context?.member?.role === 'captain';
@@ -273,7 +420,7 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
     pill.setAttribute('aria-pressed', String(subTab === t.id));
     pill.addEventListener('click', () => {
       state.engineeringTab = t.id;
-      renderEngineeringView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+      renderEngineeringView({ container, state, onOpenDocument, openModal, closeModal, onShowToast, onShowBanner });
     });
     tabBar.append(pill);
   }
@@ -387,7 +534,7 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
           await state.backend.deleteBomItem(item.id);
           state.bomItems = state.bomItems.filter((b) => b.id !== item.id);
           onShowToast('BOM kalemi silindi.', 'info');
-          renderEngineeringView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+          renderEngineeringView({ container, state, onOpenDocument, openModal, closeModal, onShowToast, onShowBanner });
         });
         actRow.append(delBtn);
       }
@@ -406,8 +553,7 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
       const form = el('form', 'form-grid');
       const sLbl = el('label', '', 'Alt Sistem');
       const sSel = document.createElement('select');
-      for (const opt of SUBTEAM_OPTIONS) sSel.append(new Option(opt, opt));
-      sSel.value = existing?.subsystem || 'Aviyonik';
+      populateSubteamSelect(sSel, existing?.subsystem, 'PCB');
       sLbl.append(sSel);
 
       const tLbl = el('label', '', 'Parça Tipi');
@@ -491,7 +637,7 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
           else state.bomItems.unshift(saved);
           closeModal();
           onShowToast('BOM kalemi kaydedildi.', 'success');
-          renderEngineeringView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+          renderEngineeringView({ container, state, onOpenDocument, openModal, closeModal, onShowToast, onShowBanner });
         } catch (err) {
           onShowBanner(err.message, 'error');
         } finally {
@@ -527,6 +673,18 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
       const right = el('div', 'row-actions');
       const pill = el('span', 'status-pill', tm.label);
       pill.dataset.tone = tm.tone;
+      if (t.evidenceUrl && onOpenDocument) {
+        const evBtn = el('button', 'secondary-btn compact-btn', 'Kanıtı gör');
+        evBtn.type = 'button';
+        evBtn.addEventListener('click', () => {
+          onOpenDocument({
+            title: `${t.title} (Test Kaydı)`,
+            url: t.evidenceUrl,
+            subtitle: `${t.subsystem} · ${formatShortDate(t.testDate)}`,
+          });
+        });
+        right.append(evBtn);
+      }
       const editBtn = el('button', 'ghost-btn compact-btn', 'Düzenle');
       editBtn.type = 'button';
       editBtn.addEventListener('click', () => openTestModal(t));
@@ -585,8 +743,7 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
 
       const sLbl = el('label', '', 'Alt Sistem');
       const sSel = document.createElement('select');
-      for (const opt of SUBTEAM_OPTIONS) sSel.append(new Option(opt, opt));
-      sSel.value = existing?.subsystem || 'Kurtarma';
+      populateSubteamSelect(sSel, existing?.subsystem, 'Özgün Ayrılma');
       sLbl.append(sSel);
 
       const dLbl = el('label', '', 'Test Tarihi');
@@ -641,7 +798,7 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
           else state.testLogs.unshift(saved);
           closeModal();
           onShowToast('Test kaydı kaydedildi.', 'success');
-          renderEngineeringView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+          renderEngineeringView({ container, state, onOpenDocument, openModal, closeModal, onShowToast, onShowBanner });
         } catch (err) {
           onShowBanner(err.message, 'error');
         } finally {
@@ -663,8 +820,7 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
 
       const sLbl = el('label', '', 'Alt Sistem');
       const sSel = document.createElement('select');
-      for (const opt of SUBTEAM_OPTIONS) sSel.append(new Option(opt, opt));
-      sSel.value = existing?.subsystem || 'Kurtarma';
+      populateSubteamSelect(sSel, existing?.subsystem, 'Özgün Ayrılma');
       sLbl.append(sSel);
 
       const stLbl = el('label', '', 'Durum');
@@ -722,7 +878,7 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
           else state.riskItems.unshift(saved);
           closeModal();
           onShowToast('Risk kaydı kaydedildi.', 'success');
-          renderEngineeringView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+          renderEngineeringView({ container, state, onOpenDocument, openModal, closeModal, onShowToast, onShowBanner });
         } catch (err) {
           onShowBanner(err.message, 'error');
         } finally {
@@ -776,7 +932,7 @@ export function renderEngineeringView({ container, state, openModal, closeModal,
           } else {
             state.onboardingSteps = state.onboardingSteps.filter((k) => k !== step.key);
           }
-          renderEngineeringView({ container, state, openModal, closeModal, onShowToast, onShowBanner });
+          renderEngineeringView({ container, state, onOpenDocument, openModal, closeModal, onShowToast, onShowBanner });
         } catch (err) {
           onShowBanner(err.message, 'error');
         }

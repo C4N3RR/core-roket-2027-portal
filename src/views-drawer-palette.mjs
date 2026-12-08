@@ -3,6 +3,7 @@
 import { icon } from './icons.mjs';
 import {
   CATEGORY_LABELS,
+  DOC_CATEGORY_LABELS,
   PRIORITY_META,
   buildMonthGrid,
   computeCountdown,
@@ -28,6 +29,7 @@ export function renderInspectorDrawer({
   onClose,
   onSelectTask,
   onUploadTask,
+  onOpenDocument,
   onAfterMutation,
   onShowToast,
   onShowBanner,
@@ -131,12 +133,26 @@ export function renderInspectorDrawer({
     const ul = el('ul', 'resource-list');
     for (const link of task.resourceLinks) {
       const li = el('li');
-      const a = el('a', 'resource-link');
-      a.href = link.url;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.append(el('span', '', link.title || 'Kaynağı aç'), icon('external', 'ui-icon'));
-      li.append(a);
+      if (onOpenDocument) {
+        const btn = el('button', 'resource-link link-as-btn');
+        btn.type = 'button';
+        btn.append(el('span', '', link.title || 'Kaynağı aç'), icon('panelRight', 'ui-icon'));
+        btn.addEventListener('click', () => {
+          onOpenDocument({
+            title: link.title || 'Görev Kaynağı',
+            url: link.url,
+            subtitle: task.taskCode ? `${task.taskCode} · Kaynak` : 'Görev Kaynağı',
+          });
+        });
+        li.append(btn);
+      } else {
+        const a = el('a', 'resource-link');
+        a.href = link.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.append(el('span', '', link.title || 'Kaynağı aç'), icon('external', 'ui-icon'));
+        li.append(a);
+      }
       ul.append(li);
     }
     resWrap.append(ul);
@@ -180,11 +196,28 @@ export function renderInspectorDrawer({
     receipt.append(
       el('span', '', `Son sürüm v${submission.versionNumber || 1}: ${submission.fileName} (${formatBytes(submission.fileSizeBytes)}) · ${formatDateTimeShort(submission.submittedAt)}`),
     );
+    const receiptActions = el('div', 'row-actions');
+    if (onOpenDocument) {
+      const previewBtn = el('button', 'secondary-btn compact-btn', 'Site içinde aç');
+      previewBtn.type = 'button';
+      previewBtn.addEventListener('click', () => {
+        onOpenDocument({
+          title: submission.fileName,
+          url: submission.driveWebUrl,
+          driveFileId: submission.driveFileId,
+          mimeType: submission.mimeType,
+          fileSizeBytes: submission.fileSizeBytes,
+          subtitle: `${task.taskCode || 'Teslim'} · v${submission.versionNumber || 1}`,
+        });
+      });
+      receiptActions.append(previewBtn);
+    }
     const openLink = el('a', '', 'Drive’da aç →');
     openLink.href = submission.driveWebUrl;
     openLink.target = '_blank';
     openLink.rel = 'noopener noreferrer';
-    receipt.append(openLink);
+    receiptActions.append(openLink);
+    receipt.append(receiptActions);
     body.append(receipt);
 
     if (submission.memberNote) {
@@ -304,14 +337,14 @@ export function renderInspectorDrawer({
       const dropped = e.dataTransfer?.files?.[0];
       if (dropped) {
         state.selectedFiles.set(task.id, dropped);
-        renderInspectorDrawer({ container, state, task, queueTasks, onClose, onSelectTask, onUploadTask, onAfterMutation, onShowToast, onShowBanner, buildCommentsBlock });
+        renderInspectorDrawer({ container, state, task, queueTasks, onClose, onSelectTask, onUploadTask, onOpenDocument, onAfterMutation, onShowToast, onShowBanner, buildCommentsBlock });
       }
     });
     fileInput.addEventListener('change', () => {
       const chosen = fileInput.files?.[0] ?? null;
       if (chosen) state.selectedFiles.set(task.id, chosen);
       else state.selectedFiles.delete(task.id);
-      renderInspectorDrawer({ container, state, task, queueTasks, onClose, onSelectTask, onUploadTask, onAfterMutation, onShowToast, onShowBanner, buildCommentsBlock });
+      renderInspectorDrawer({ container, state, task, queueTasks, onClose, onSelectTask, onUploadTask, onOpenDocument, onAfterMutation, onShowToast, onShowBanner, buildCommentsBlock });
     });
 
     uploadBox.append(dropzone);
@@ -324,7 +357,7 @@ export function renderInspectorDrawer({
       clearBtn.type = 'button';
       clearBtn.addEventListener('click', () => {
         state.selectedFiles.delete(task.id);
-        renderInspectorDrawer({ container, state, task, queueTasks, onClose, onSelectTask, onUploadTask, onAfterMutation, onShowToast, onShowBanner, buildCommentsBlock });
+        renderInspectorDrawer({ container, state, task, queueTasks, onClose, onSelectTask, onUploadTask, onOpenDocument, onAfterMutation, onShowToast, onShowBanner, buildCommentsBlock });
       });
       chip.append(clearBtn);
       uploadBox.append(chip);
@@ -379,11 +412,27 @@ export function renderInspectorDrawer({
         el('strong', '', `v${v.versionNumber} · ${v.fileName}`),
         el('small', '', `${formatBytes(v.fileSizeBytes)} · ${formatDateTimeShort(v.submittedAt)}${v.reviewNote ? ` · Not: ${v.reviewNote}` : ''}`),
       );
+      const vAct = el('div', 'row-actions');
+      if (onOpenDocument) {
+        const vPreviewBtn = el('button', 'ghost-btn compact-btn', 'Önizle');
+        vPreviewBtn.type = 'button';
+        vPreviewBtn.addEventListener('click', () => {
+          onOpenDocument({
+            title: `${v.fileName} (v${v.versionNumber})`,
+            url: v.driveWebUrl,
+            driveFileId: v.driveFileId,
+            fileSizeBytes: v.fileSizeBytes,
+            subtitle: `${task.taskCode || 'Sürüm'} · v${v.versionNumber}`,
+          });
+        });
+        vAct.append(vPreviewBtn);
+      }
       const link = el('a', 'table-link', 'Drive →');
       link.href = v.driveWebUrl;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      item.append(main, link);
+      vAct.append(link);
+      item.append(main, vAct);
       list.append(item);
     }
     verBox.append(list);
@@ -397,7 +446,7 @@ export function renderInspectorDrawer({
 }
 
 /* ------------------ EVRENSEL KOMUT PALETİ (CTRL + K) ------------------ */
-export function buildPaletteItems({ state, onSwitchTab, onOpenTask, onToggleTheme, onOpenTaskModal, onExportCsv }) {
+export function buildPaletteItems({ state, onSwitchTab, onOpenTask, onOpenDocument, onToggleTheme, onOpenTaskModal, onExportCsv }) {
   const isCaptain = state.context?.member?.role === 'captain';
   const items = [];
 
@@ -422,6 +471,13 @@ export function buildPaletteItems({ state, onSwitchTab, onOpenTask, onToggleThem
     hint: 'Kontrol Listesi',
     iconName: 'shield',
     run: () => onSwitchTab('gates'),
+  });
+  items.push({
+    group: 'Gezinme',
+    label: 'Drive Belgeleri (Şartname · Ekler · Şablon · Raporlar)',
+    hint: 'Belgeler',
+    iconName: 'folderOpen',
+    run: () => onSwitchTab('documents'),
   });
   items.push({
     group: 'Gezinme',
@@ -486,6 +542,16 @@ export function buildPaletteItems({ state, onSwitchTab, onOpenTask, onToggleThem
       hint: s.eventLabel || s.subteamScope || '',
       iconName: 'megaphone',
       run: () => onSwitchTab('shared'),
+    });
+  }
+
+  for (const d of state.driveDocuments || []) {
+    items.push({
+      group: `Drive (${DOC_CATEGORY_LABELS[d.category] || 'Belge'})`,
+      label: d.title,
+      hint: d.folderPath || '',
+      iconName: 'fileText',
+      run: () => (onOpenDocument ? onOpenDocument(d) : onSwitchTab('documents')),
     });
   }
 
