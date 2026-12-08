@@ -1,6 +1,7 @@
 // CORE Roket 2027 · Portal Ana Uygulama Denetleyicisi (v3)
 
 import { createPortalBackend } from './backend.mjs';
+import { createDocumentViewerController } from './doc-viewer.mjs';
 import {
   clearUploadAttempt,
   pickAssignedGoogleFolder,
@@ -40,6 +41,7 @@ import {
   renderInspectorDrawer,
   renderKanbanBoard,
 } from './views-drawer-palette.mjs';
+import { renderDocumentsView } from './views-documents.mjs';
 import { renderEngineeringView, renderGatesView } from './views-engineering.mjs';
 
 const state = {
@@ -58,6 +60,7 @@ const state = {
   testLogs: [],
   riskItems: [],
   onboardingSteps: [],
+  driveDocuments: [],
   members: [],
   inspectorTaskId: null,
   inspectorQueue: [],
@@ -69,6 +72,10 @@ const state = {
   myTasksFilter: 'all',
   sharedCategory: 'all',
   sharedSearch: '',
+  docCategory: 'all',
+  docGateFilter: 'all',
+  docSearch: '',
+  gateDocsTab: 'all',
   submissionsViewMode: 'table', // 'table' | 'kanban' | 'calendar'
   activeGateCode: 'otr',
   gateSubteamFilter: 'all',
@@ -176,8 +183,12 @@ const els = {
   captainMembersList: document.querySelector('#captain-members-list'),
   inboxView: document.querySelector('#inbox-view'),
   gatesView: document.querySelector('#gates-view'),
+  documentsView: document.querySelector('#documents-view'),
   engineeringView: document.querySelector('#engineering-view'),
   profileView: document.querySelector('#profile-view'),
+  docViewerPane: document.querySelector('#doc-viewer-pane'),
+  docViewerPill: document.querySelector('#doc-viewer-pill'),
+  docViewerMobileBackdrop: document.querySelector('#doc-viewer-mobile-backdrop'),
   modalBackdrop: document.querySelector('#modal-backdrop'),
   modalDialog: document.querySelector('#modal-dialog'),
   modalTitle: document.querySelector('#modal-title'),
@@ -245,6 +256,36 @@ function closeTaskDrawer() {
   els.inspectorDrawer.replaceChildren();
 }
 
+let lastActiveDocUrl = '';
+
+const docViewer = createDocumentViewerController({
+  paneEl: els.docViewerPane,
+  pillEl: els.docViewerPill,
+  backdropEl: els.docViewerMobileBackdrop,
+  onStateChange: ({ activeDoc, mode }) => {
+    const nextUrl = mode === 'closed' ? '' : (activeDoc?.driveUrl || activeDoc?.url || '');
+    if (nextUrl === lastActiveDocUrl) return;
+    lastActiveDocUrl = nextUrl;
+    if (state.activeTab === 'gates' || state.activeTab === 'documents') {
+      const searchActive = document.activeElement?.type === 'search';
+      if (!searchActive) {
+        renderActiveSection();
+      }
+    }
+  },
+});
+
+function openDocumentInViewer(doc, options = {}) {
+  if (!doc) return;
+  docViewer.open(doc, options);
+}
+
+function getActiveDocUrl() {
+  const { mode, activeDoc } = docViewer.getState();
+  if (mode === 'closed' || !activeDoc) return '';
+  return activeDoc.driveUrl || activeDoc.url || '';
+}
+
 function openTaskDrawer(task, queueTasks = []) {
   if (!task) return;
   state.inspectorTaskId = task.id;
@@ -262,6 +303,7 @@ function openTaskDrawer(task, queueTasks = []) {
     onClose: closeTaskDrawer,
     onSelectTask: (nextTask) => openTaskDrawer(nextTask, state.inspectorQueue),
     onUploadTask: (tid) => handleTaskUpload(tid),
+    onOpenDocument: openDocumentInViewer,
     onAfterMutation: () => {
       renderShellChrome();
       renderActiveSection();
@@ -319,6 +361,7 @@ function openCommandPalette() {
     state,
     onSwitchTab: (tab) => switchTab(tab),
     onOpenTask: (task) => openTaskDrawer(task, state.tasks),
+    onOpenDocument: openDocumentInViewer,
     onToggleTheme: toggleTheme,
     onOpenTaskModal: () => openTaskEditorModal(null),
     onExportCsv: exportSubmissionsCsv,
@@ -370,6 +413,7 @@ function hideAllViews() {
   els.captainMembersView.hidden = true;
   els.inboxView.hidden = true;
   els.gatesView.hidden = true;
+  els.documentsView.hidden = true;
   els.engineeringView.hidden = true;
   els.profileView.hidden = true;
 }
@@ -514,6 +558,7 @@ function getNavigationTabs() {
       },
       { id: 'captain-tasks', group: 'Operasyon', label: 'Görevler', shortLabel: 'Görevler', iconName: 'tasks', mobilePrimary: true },
       { id: 'gates', group: 'Mühendislik', label: 'Kapılar (ÖTR/KTR)', shortLabel: 'Kapılar', iconName: 'shield', mobilePrimary: true },
+      { id: 'documents', group: 'Mühendislik', label: 'Belgeler (Drive)', shortLabel: 'Belgeler', iconName: 'folderOpen', badge: state.driveDocuments.length, badgeTone: 'neutral', mobilePrimary: false },
       { id: 'engineering', group: 'Mühendislik', label: 'Mühendislik', shortLabel: 'Müh.', iconName: 'scale', mobilePrimary: false },
       { id: 'shared', group: 'Mühendislik', label: 'Ortak Alan', shortLabel: 'Ortak', iconName: 'calendar', mobilePrimary: false },
       {
@@ -566,6 +611,7 @@ function getNavigationTabs() {
       mobilePrimary: true,
     },
     { id: 'gates', group: 'Mühendislik', label: 'Kapılar (ÖTR/KTR)', shortLabel: 'Kapılar', iconName: 'shield', mobilePrimary: true },
+    { id: 'documents', group: 'Mühendislik', label: 'Belgeler (Drive)', shortLabel: 'Belgeler', iconName: 'folderOpen', badge: state.driveDocuments.length, badgeTone: 'neutral', mobilePrimary: false },
     { id: 'engineering', group: 'Mühendislik', label: 'Mühendislik', shortLabel: 'Müh.', iconName: 'scale', mobilePrimary: true },
     { id: 'shared', group: 'Mühendislik', label: 'Ortak Alan', shortLabel: 'Ortak', iconName: 'calendar', mobilePrimary: true },
     { id: 'team-directory', group: 'Takım', label: 'Takım', shortLabel: 'Takım', iconName: 'users', mobilePrimary: false },
@@ -1560,11 +1606,17 @@ function renderSharedView() {
 
     const actions = el('div', 'row-actions');
     if (item.externalUrl) {
-      const link = el('a', 'table-link', 'Belgeyi aç →');
-      link.href = item.externalUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      actions.append(link);
+      const openDocBtn = el('button', 'secondary-btn compact-btn');
+      openDocBtn.type = 'button';
+      openDocBtn.append(icon('panelRight', 'ui-icon'), el('span', '', 'Belgeyi aç'));
+      openDocBtn.addEventListener('click', () => {
+        openDocumentInViewer({
+          title: item.title,
+          url: item.externalUrl,
+          subtitle: CATEGORY_LABELS[item.category] || 'Ortak Alan',
+        });
+      });
+      actions.append(openDocBtn);
     }
     if (isCaptain) {
       const editBtn = el('button', 'ghost-btn compact-btn', 'Düzenle');
@@ -2148,7 +2200,11 @@ function populateCaptainFilters() {
   state.filters.week = els.filterWeek.value;
 
   const activeMembers = state.members.filter((m) => m.status === 'active');
-  const subteams = [...new Set(activeMembers.map((m) => m.subteam || 'Genel'))].sort((a, b) => a.localeCompare(b, 'tr'));
+  const extraSubteams = activeMembers
+    .map((m) => m.subteam || 'Genel')
+    .filter((st) => !SUBTEAM_OPTIONS.includes(st))
+    .sort((a, b) => a.localeCompare(b, 'tr'));
+  const subteams = [...SUBTEAM_OPTIONS, ...new Set(extraSubteams)];
   const prevSubteam = state.filters.subteam;
   els.filterSubteam.replaceChildren();
   els.filterSubteam.append(new Option('Tüm alt ekipler', 'all'));
@@ -2267,16 +2323,24 @@ function renderCaptainSubmissions() {
     tdFile.dataset.label = 'Teslim';
     if (submission) {
       const wrap = el('div', 'submission-cell-stack');
-      const link = el('a', 'table-link', `v${submission.versionNumber || 1} · ${submission.fileName} (${formatDateTimeShort(submission.submittedAt)})`);
-      link.href = submission.driveWebUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
+      const previewLink = el('button', 'table-link link-as-btn', `v${submission.versionNumber || 1} · ${submission.fileName} (${formatDateTimeShort(submission.submittedAt)})`);
+      previewLink.type = 'button';
+      previewLink.addEventListener('click', () => {
+        openDocumentInViewer({
+          title: submission.fileName,
+          url: submission.driveWebUrl,
+          driveFileId: submission.driveFileId,
+          mimeType: submission.mimeType,
+          fileSizeBytes: submission.fileSizeBytes,
+          subtitle: `${member?.displayName || 'Üye'} · ${task.taskCode || 'Teslim'}`,
+        });
+      });
 
       const reviewBtn = el('button', 'secondary-btn compact-btn', submission.reviewStatus === 'submitted' ? 'İncele' : 'Güncelle');
       reviewBtn.type = 'button';
       reviewBtn.addEventListener('click', () => openTaskDrawer(task, queueTasks));
 
-      wrap.append(link, reviewBtn);
+      wrap.append(previewLink, reviewBtn);
       tdFile.append(wrap);
     } else {
       const openTaskBtn = el('button', 'ghost-btn compact-btn', 'Ayrıntı');
@@ -2817,7 +2881,11 @@ function openMemberEditorModal(member = null) {
 function renderCaptainMembers() {
   els.captainMembersList.replaceChildren();
 
-  const subteams = [...new Set(state.members.map((m) => m.subteam || 'Genel'))].sort((a, b) => a.localeCompare(b, 'tr'));
+  const extraSubteams = state.members
+    .map((m) => m.subteam || 'Genel')
+    .filter((st) => !SUBTEAM_OPTIONS.includes(st))
+    .sort((a, b) => a.localeCompare(b, 'tr'));
+  const subteams = [...SUBTEAM_OPTIONS, ...new Set(extraSubteams)];
   const prevSub = state.memberFilters.subteam;
   els.membersSubteamFilter.replaceChildren();
   els.membersSubteamFilter.append(new Option('Tüm alt ekipler', 'all'));
@@ -2975,6 +3043,9 @@ function renderActiveSection() {
       renderGatesView({
         container: els.gatesView,
         state,
+        activeDocUrl: getActiveDocUrl(),
+        onOpenDocument: openDocumentInViewer,
+        onSwitchTab: switchTab,
         openModal,
         closeModal,
         onShowToast: showToast,
@@ -2982,10 +3053,24 @@ function renderActiveSection() {
       });
       els.gatesView.hidden = false;
       break;
+    case 'documents':
+      renderDocumentsView({
+        container: els.documentsView,
+        state,
+        activeDocUrl: getActiveDocUrl(),
+        onOpenDocument: openDocumentInViewer,
+        openModal,
+        closeModal,
+        onShowToast: showToast,
+        onShowBanner: showBanner,
+      });
+      els.documentsView.hidden = false;
+      break;
     case 'engineering':
       renderEngineeringView({
         container: els.engineeringView,
         state,
+        onOpenDocument: openDocumentInViewer,
         openModal,
         closeModal,
         onShowToast: showToast,
@@ -3059,6 +3144,7 @@ async function refreshSession() {
     state.testLogs = data.testLogs ?? [];
     state.riskItems = data.riskItems ?? [];
     state.onboardingSteps = data.onboardingSteps ?? [];
+    state.driveDocuments = data.driveDocuments ?? [];
     state.members = data.members;
 
     state.activeTab = context.member.role === 'captain' ? 'captain-overview' : 'my-tasks';
@@ -3092,6 +3178,7 @@ function bindEvents() {
     closeModal();
     closeTaskDrawer();
     closeCommandPalette();
+    docViewer.close();
     state.selectedFiles.clear();
     state.taskNotes.clear();
     state.taskErrors.clear();
@@ -3152,6 +3239,7 @@ function bindEvents() {
       if (!els.paletteBackdrop.hidden) closeCommandPalette();
       else if (!els.modalBackdrop.hidden) closeModal();
       else if (!els.drawerBackdrop.hidden) closeTaskDrawer();
+      else docViewer.handleEscape();
     }
     if (!els.paletteBackdrop.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter')) {
       const items = [...els.paletteResults.querySelectorAll('.palette-item')];
