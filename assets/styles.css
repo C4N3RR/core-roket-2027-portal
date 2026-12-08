@@ -564,6 +564,16 @@ body[data-shell="guest"] .mobile-brand {
   flex: 1;
 }
 
+body[data-shell="portal"][data-active-tab="documents"] .topbar-inner,
+body[data-shell="portal"][data-active-tab="documents"] .main-area {
+  width: min(100%, 1680px);
+}
+
+body[data-shell="portal"][data-active-tab="documents"] .main-area {
+  padding-top: clamp(0.85rem, 2vw, 1.35rem);
+  padding-bottom: 1.5rem;
+}
+
 h1 {
   margin: 0;
   font-size: clamp(1.5rem, 3vw, 1.95rem);
@@ -2759,110 +2769,449 @@ a.contact-chip:hover {
   border-color: var(--sky-border);
 }
 
-/* Drive Belgeleri Sayfası */
-.docs-toolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.65rem;
+/* Drive Belgeleri Sayfası (Tam Genişlik Dosya Ağacı + Gezgin) */
+.docs-head-bar {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
 }
 
-.docs-featured-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 0.7rem;
-}
-
-.docs-featured-card {
-  appearance: none;
-  text-align: left;
-  padding: 0.88rem 0.95rem;
-  display: grid;
-  gap: 0.35rem;
-  align-content: start;
-  cursor: pointer;
-  border-left: 4px solid var(--accent);
-}
-
-.docs-featured-card:hover,
-.docs-featured-card[data-active="true"] {
-  border-color: var(--sky-border);
-  background: var(--sky-soft);
-}
-
-.docs-folder-stack {
-  display: grid;
-  gap: 1.25rem;
-}
-
-.docs-folder-group {
-  display: grid;
+.docs-head-title {
+  display: flex;
+  align-items: center;
   gap: 0.6rem;
+  min-width: 0;
 }
 
-.docs-folder-heading {
+.docs-head-controls {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.85rem;
+  flex-wrap: wrap;
+  flex: 1 1 420px;
+  justify-content: flex-end;
+}
+
+.docs-head-controls .search-field {
+  flex: 1 1 240px;
+  max-width: 380px;
+}
+
+.docs-head-controls .filter-control {
+  flex: 0 1 220px;
+  min-width: 170px;
+}
+
+.doc-tree-mobile-btn {
+  display: none;
+}
+
+.doc-explorer-wrap {
+  container-type: inline-size;
+}
+
+.doc-explorer {
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr);
+  height: clamp(500px, calc(100dvh - 185px), 860px);
+  overflow: hidden;
+  border-bottom-width: 4px;
+}
+
+.doc-tree-pane {
+  padding: 0.72rem 0.6rem;
+  border-right: 2px solid var(--border);
+  background: var(--surface-subtle);
+  overflow-y: auto;
+  display: grid;
+  gap: 0.16rem;
+  align-content: start;
+}
+
+.doc-tree-divider {
+  height: 2px;
+  background: var(--border);
+  margin: 0.42rem 0.25rem;
+}
+
+.doc-tree-section-label {
+  padding: 0.2rem 0.45rem 0.28rem;
+  font-size: 0.7rem;
   font-weight: 800;
-  color: var(--ink-secondary);
-  padding-inline: 0.15rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
 }
 
-.docs-grid {
+.doc-tree-children {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
-  gap: 0.75rem;
+  gap: 0.14rem;
 }
 
-.doc-card {
-  padding: 0.95rem 1rem;
+.doc-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding-left: calc(var(--depth, 0) * 14px);
+  min-width: 0;
+}
+
+.doc-tree-toggle,
+.doc-tree-spacer {
+  width: 24px;
+  height: 28px;
+  flex-shrink: 0;
   display: grid;
-  gap: 0.55rem;
-  align-content: space-between;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  place-items: center;
 }
 
-.doc-card[data-active="true"] {
-  border-color: var(--sky);
-  box-shadow: 0 0 0 2px var(--sky-soft);
-}
-
-.doc-card-title {
+.doc-tree-toggle {
   appearance: none;
   border: 0;
   background: transparent;
+  color: var(--ink-muted);
+  border-radius: 7px;
   padding: 0;
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.96rem;
-  font-weight: 800;
-  text-align: left;
-  line-height: 1.35;
   cursor: pointer;
 }
 
-.doc-card-title:hover {
+.doc-tree-toggle:hover {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
+.doc-tree-toggle .ui-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.doc-tree-btn {
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0.28rem 0.5rem;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.doc-tree-btn .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.doc-tree-btn:hover {
+  background: var(--surface-elevated);
+  color: var(--ink);
+}
+
+.doc-tree-btn[aria-current="true"] {
+  background: var(--sky-soft);
+  border-color: var(--sky-border);
+  color: var(--sky-ink);
+  font-weight: 800;
+}
+
+.doc-tree-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-tree-count {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+  flex-shrink: 0;
+}
+
+.doc-tree-btn[aria-current="true"] .doc-tree-count {
+  background: var(--surface-elevated);
   color: var(--sky-ink);
 }
 
-.doc-card-desc {
-  margin: 0;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  line-height: 1.42;
+.doc-files-pane {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--surface-elevated);
 }
 
-.doc-card-foot {
+.doc-explorer-bar {
+  padding: 0.58rem 0.95rem;
+  border-bottom: 2px solid var(--border);
+  background: var(--surface-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.doc-explorer-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.doc-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.doc-breadcrumb-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0.15rem 0.35rem;
+  border-radius: 7px;
+  color: var(--sky-ink);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.doc-breadcrumb-btn:hover {
+  background: var(--sky-soft);
+}
+
+.doc-breadcrumb-sep {
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.doc-breadcrumb-current {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.doc-explorer-body {
+  padding: 0.85rem 0.95rem 1.15rem;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.85rem;
+  align-content: start;
+}
+
+.doc-section-label-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   flex-wrap: wrap;
-  padding-top: 0.35rem;
-  border-top: 1.5px solid var(--border);
+}
+
+.doc-section-label-row .detail-label {
+  margin-bottom: 0;
+}
+
+.doc-subfolders-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 0.55rem;
+}
+
+.doc-folder-tile {
+  appearance: none;
+  border: 2px solid var(--border);
+  border-bottom-width: 3px;
+  border-radius: 13px;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  padding: 0.62rem 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 0.62rem;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.doc-folder-tile:hover {
+  border-color: var(--sky-border);
+  background: var(--sky-soft);
+}
+
+.doc-folder-tile-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-elevated);
+  border: 1.5px solid var(--border);
+  color: var(--sky-ink);
+  flex-shrink: 0;
+}
+
+.doc-folder-tile-meta {
+  min-width: 0;
+  display: grid;
+  gap: 0.08rem;
+}
+
+.doc-folder-tile-meta strong {
+  font-size: 0.86rem;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-folder-tile-meta small {
+  font-size: 0.74rem;
+}
+
+.doc-file-list {
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface-elevated);
+}
+
+.doc-file-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.68rem;
+  padding: 0.55rem 0.78rem;
+  border-bottom: 1.5px solid var(--border);
+  transition: background-color 0.12s ease;
+}
+
+.doc-file-row:last-child {
+  border-bottom: 0;
+}
+
+.doc-file-row:hover {
+  background: var(--surface-subtle);
+}
+
+.doc-file-row[data-active="true"] {
+  background: var(--sky-soft);
+}
+
+.doc-file-main {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0.12rem 0;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  display: grid;
+  gap: 0.12rem;
+}
+
+.doc-file-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.doc-file-name {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.doc-file-main:hover .doc-file-name {
+  color: var(--sky-ink);
+}
+
+.doc-pin-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--amber-lip);
+}
+
+.doc-pin-mark .ui-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.doc-file-sub {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.doc-file-size {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-right: 0.25rem;
+}
+
+@container (max-width: 740px) {
+  .doc-explorer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .doc-tree-mobile-btn {
+    display: inline-flex;
+  }
+
+  .doc-tree-pane {
+    display: none;
+    max-height: 240px;
+    border-right: 0;
+    border-bottom: 2px solid var(--border);
+  }
+
+  .doc-explorer[data-tree-open="true"] .doc-tree-pane {
+    display: grid;
+  }
+}
+
+@container (max-width: 560px) {
+  .doc-file-size {
+    display: none;
+  }
 }
 
 /* Kapılar (ÖTR/KTR/AHR/Saha) İçi Bağlamsal Drive Belgeleri */
@@ -3289,10 +3638,6 @@ body[data-resizing-doc="true"] .doc-viewer-iframe {
     box-shadow: var(--shadow-modal);
     animation: drawerSlideIn 0.18s var(--ease-duo);
   }
-
-  .docs-toolbar {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Tam Ekran Modu */
@@ -3310,6 +3655,11 @@ body[data-doc-viewer="fullscreen"] .doc-viewer-resizer {
 }
 
 @media (max-width: 959px) {
+  .doc-explorer {
+    height: auto;
+    min-height: 440px;
+  }
+
   .doc-viewer-pill {
     bottom: calc(4.7rem + env(safe-area-inset-bottom));
   }
