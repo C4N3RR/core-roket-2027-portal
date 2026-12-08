@@ -82,6 +82,13 @@ function createSeedState(sandboxConfig) {
       drive_folder_id: member1FolderId,
       drive_folder_label: 'Özel Test Alanı / Caner',
       picker_bound_at: null,
+      phone: '',
+      contact_email: '',
+      bio: '',
+      discord_handle: '',
+      github_url: '',
+      linkedin_url: '',
+      contact_visible: true,
     },
     {
       id: '11111111-1111-4111-8111-111111111102',
@@ -93,6 +100,13 @@ function createSeedState(sandboxConfig) {
       drive_folder_id: member2FolderId,
       drive_folder_label: 'Özel Test Alanı / Deniz',
       picker_bound_at: null,
+      phone: '',
+      contact_email: '',
+      bio: '',
+      discord_handle: '',
+      github_url: '',
+      linkedin_url: '',
+      contact_visible: true,
     },
     {
       id: '11111111-1111-4111-8111-111111111103',
@@ -104,6 +118,13 @@ function createSeedState(sandboxConfig) {
       drive_folder_id: null,
       drive_folder_label: null,
       picker_bound_at: null,
+      phone: '',
+      contact_email: '',
+      bio: '',
+      discord_handle: '',
+      github_url: '',
+      linkedin_url: '',
+      contact_visible: true,
     },
     {
       id: '11111111-1111-4111-8111-111111111104',
@@ -657,6 +678,13 @@ export async function createLocalPortalServer(options = {}) {
             driveFolderId: member.drive_folder_id,
             driveFolderLabel: member.drive_folder_label,
             pickerBoundAt: member.picker_bound_at,
+            phone: member.phone || '',
+            contactEmail: member.contact_email || '',
+            bio: member.bio || '',
+            discordHandle: member.discord_handle || '',
+            githubUrl: member.github_url || '',
+            linkedinUrl: member.linkedin_url || '',
+            contactVisible: member.contact_visible !== false,
           },
           driveConfig,
         });
@@ -1215,17 +1243,73 @@ export async function createLocalPortalServer(options = {}) {
         if (!auth) return;
         const directory = db.members
           .filter((m) => m.status === 'active')
-          .map((m) => ({
-            id: m.id,
-            displayName: m.display_name,
-            subteam: m.subteam,
-            role: m.role,
-          }))
+          .map((m) => {
+            const visible = m.contact_visible !== false;
+            return {
+              id: m.id,
+              displayName: m.display_name,
+              subteam: m.subteam,
+              role: m.role,
+              bio: m.bio || '',
+              contactVisible: visible,
+              contactEmail: visible ? (m.contact_email || '') : '',
+              phone: visible ? (m.phone || '') : '',
+              discordHandle: visible ? (m.discord_handle || '') : '',
+              githubUrl: visible ? (m.github_url || '') : '',
+              linkedinUrl: visible ? (m.linkedin_url || '') : '',
+            };
+          })
           .sort((a, b) => {
             if (a.role !== b.role) return a.role === 'captain' ? -1 : 1;
             return a.subteam.localeCompare(b.subteam, 'tr') || a.displayName.localeCompare(b.displayName, 'tr');
           });
         sendJson(res, 200, { directory });
+        return;
+      }
+
+      // 8b-2. Kişisel Profil Güncelleme (yalnız kendi aktif üyeliği)
+      if (pathname === '/api/profile' && req.method === 'PATCH') {
+        const auth = requireActiveMember(req, res);
+        if (!auth) return;
+        const body = await readJsonBody(req);
+        const displayName = String(body.displayName ?? auth.member.display_name).trim().slice(0, 80);
+        if (displayName.length < 2) {
+          sendJson(res, 400, { error: 'Ad soyad en az 2 karakter olmalıdır.' });
+          return;
+        }
+        const githubUrl = String(body.githubUrl || '').trim().slice(0, 200);
+        const linkedinUrl = String(body.linkedinUrl || '').trim().slice(0, 200);
+        if (githubUrl && !githubUrl.startsWith('https://')) {
+          sendJson(res, 400, { error: 'GitHub bağlantısı https:// ile başlamalıdır.' });
+          return;
+        }
+        if (linkedinUrl && !linkedinUrl.startsWith('https://')) {
+          sendJson(res, 400, { error: 'LinkedIn bağlantısı https:// ile başlamalıdır.' });
+          return;
+        }
+        auth.member.display_name = displayName;
+        auth.member.phone = String(body.phone || '').trim().slice(0, 30);
+        auth.member.contact_email = String(body.contactEmail || '').trim().slice(0, 120);
+        auth.member.bio = String(body.bio || '').trim().slice(0, 240);
+        auth.member.discord_handle = String(body.discordHandle || '').trim().slice(0, 60);
+        auth.member.github_url = githubUrl;
+        auth.member.linkedin_url = linkedinUrl;
+        auth.member.contact_visible = body.contactVisible !== false;
+        sendJson(res, 200, {
+          profile: {
+            id: auth.member.id,
+            displayName: auth.member.display_name,
+            subteam: auth.member.subteam,
+            role: auth.member.role,
+            phone: auth.member.phone,
+            contactEmail: auth.member.contact_email,
+            bio: auth.member.bio,
+            discordHandle: auth.member.discord_handle,
+            githubUrl: auth.member.github_url,
+            linkedinUrl: auth.member.linkedin_url,
+            contactVisible: auth.member.contact_visible,
+          },
+        });
         return;
       }
 
@@ -1592,6 +1676,13 @@ export async function createLocalPortalServer(options = {}) {
           drive_folder_id: folderId,
           drive_folder_label: body.driveFolderLabel?.trim() || `Özel Test Alanı / ${body.displayName.trim()}`,
           picker_bound_at: null,
+          phone: '',
+          contact_email: '',
+          bio: '',
+          discord_handle: '',
+          github_url: '',
+          linkedin_url: '',
+          contact_visible: true,
         };
         db.members.push(member);
         db.simulatedFolders.set(folderId, {
@@ -1823,4 +1914,4 @@ if (isDirectRun) {
   server.listen(port, '127.0.0.1', () => {
     console.log(`CORE Roket 2027 Portal (yerel doğrulama): http://localhost:${port}`);
   });
-            }
+}
