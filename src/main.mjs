@@ -75,6 +75,9 @@ const state = {
   docCategory: 'all',
   docGateFilter: 'all',
   docSearch: '',
+  docSelectedFolder: '__root__',
+  docExpandedFolders: null,
+  docTreeOpenMobile: false,
   gateDocsTab: 'all',
   submissionsViewMode: 'table', // 'table' | 'kanban' | 'calendar'
   activeGateCode: 'otr',
@@ -628,6 +631,7 @@ function switchTab(tabId) {
 function renderShellChrome() {
   const activeMember = state.context?.status === 'active' ? state.context.member : null;
   document.body.dataset.shell = activeMember ? 'portal' : 'guest';
+  document.body.dataset.activeTab = activeMember ? state.activeTab : '';
 
   if (!activeMember) {
     els.sidebar.hidden = true;
@@ -651,6 +655,7 @@ function renderShellChrome() {
   if (!tabs.some((t) => t.id === state.activeTab)) {
     state.activeTab = activeMember.role === 'captain' ? 'captain-overview' : 'my-tasks';
   }
+  document.body.dataset.activeTab = state.activeTab;
   const activeTabObj = tabs.find((t) => t.id === state.activeTab) ?? tabs[0];
 
   els.topbarSectionTitle.textContent = activeTabObj?.label || 'Takım Portalı';
