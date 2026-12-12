@@ -19,6 +19,8 @@ const STATIC_FILES = new Map([
   ['/404.html', ['404.html', 'text/html; charset=utf-8']],
   ['/assets/styles.css', ['assets/styles.css', 'text/css; charset=utf-8']],
   ['/assets/favicon.svg', ['assets/favicon.svg', 'image/svg+xml']],
+  ['/assets/brand/core-logo.png', ['assets/brand/core-logo.png', 'image/png']],
+  ['/assets/brand/core-emblem.png', ['assets/brand/core-emblem.png', 'image/png']],
   ['/src/main.mjs', ['src/main.mjs', 'text/javascript; charset=utf-8']],
   ['/src/backend.mjs', ['src/backend.mjs', 'text/javascript; charset=utf-8']],
   ['/src/drive.mjs', ['src/drive.mjs', 'text/javascript; charset=utf-8']],

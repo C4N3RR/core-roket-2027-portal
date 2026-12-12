@@ -347,6 +347,16 @@ export function renderInspectorDrawer({
       renderInspectorDrawer({ container, state, task, queueTasks, onClose, onSelectTask, onUploadTask, onOpenDocument, onAfterMutation, onShowToast, onShowBanner, buildCommentsBlock });
     });
 
+    if (!member.pickerBoundAt) {
+      uploadBox.append(
+        el(
+          'div',
+          'drive-first-time-note',
+          'İlk tesliminde Google Picker üzerinden sana atanan Drive klasörünü bir kez doğrulaman istenir; sonraki teslimler doğrudan aynı klasöre yüklenir.',
+        ),
+      );
+    }
+
     uploadBox.append(dropzone);
 
     const selectedFile = state.selectedFiles.get(task.id);

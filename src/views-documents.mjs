@@ -212,6 +212,7 @@ export function renderDocumentsView({
   function syncTreeOpenState() {
     const isOpen = Boolean(state.docTreeOpenMobile);
     explorerCard.dataset.treeOpen = String(isOpen);
+    explorerCard.dataset.mobilePane = state.docsMobilePane || 'tree';
   }
 
   searchInput.addEventListener('input', () => {
@@ -238,10 +239,12 @@ export function renderDocumentsView({
       state.docSearch = '';
       searchInput.value = '';
     }
+    state.docExpandedFolders.clear();
     if (!folderKey.startsWith('__')) {
       expandAncestors(state.docExpandedFolders, folderKey);
     }
     state.docTreeOpenMobile = false;
+    state.docsMobilePane = 'content';
     syncTreeOpenState();
     renderExplorer();
   }
@@ -253,7 +256,6 @@ export function renderDocumentsView({
     const pinnedCount = scopedDocs.filter((d) => d.pinned).length;
 
     const virtualItems = [
-      { id: '__root__', label: 'Drive Ana Klasörleri', iconName: 'folderOpen', count: scopedDocs.length },
       { id: '__pinned__', label: 'Öne Çıkanlar', iconName: 'star', count: pinnedCount },
       { id: '__all__', label: 'Tüm Belgeler', iconName: 'fileText', count: scopedDocs.length },
     ];
@@ -359,14 +361,12 @@ export function renderDocumentsView({
     // Üst Breadcrumb Çubuğu
     const bar = el('div', 'doc-explorer-bar');
     const barLeft = el('div', 'doc-explorer-bar-left');
-    const treeToggleBtn = el('button', 'secondary-btn compact-btn doc-tree-mobile-btn');
-    treeToggleBtn.type = 'button';
-    treeToggleBtn.append(icon('folder', 'ui-icon'), el('span', '', 'Klasörler'));
-    treeToggleBtn.setAttribute('aria-expanded', String(Boolean(state.docTreeOpenMobile)));
-    treeToggleBtn.addEventListener('click', () => {
-      state.docTreeOpenMobile = !state.docTreeOpenMobile;
+    const backBtn = el('button', 'secondary-btn compact-btn docs-mobile-back');
+    backBtn.type = 'button';
+    backBtn.append(icon('arrowLeft', 'ui-icon'), el('span', '', 'Klasörler'));
+    backBtn.addEventListener('click', () => {
+      state.docsMobilePane = 'tree';
       syncTreeOpenState();
-      treeToggleBtn.setAttribute('aria-expanded', String(Boolean(state.docTreeOpenMobile)));
     });
 
     const breadcrumb = el('nav', 'doc-breadcrumb');
@@ -421,7 +421,7 @@ export function renderDocumentsView({
       });
     }
 
-    barLeft.append(treeToggleBtn, breadcrumb);
+    barLeft.append(backBtn, breadcrumb);
     bar.append(barLeft, el('span', 'muted-copy', `${visibleDocs.length} belge`));
     filesPane.append(bar);
 
@@ -593,15 +593,12 @@ export function renderDocumentsView({
 
     if (subfolders.length === 0 && visibleDocs.length === 0) {
       const emptyBox = el('div', 'empty-state');
-      emptyBox.append(
-        el(
-          'p',
-          '',
-          isSearching
-            ? 'Arama veya kapı süzgecine uyan Drive belgesi bulunamadı.'
-            : 'Bu klasörde henüz belge bulunmuyor.',
-        ),
-      );
+      const emptyText = isSearching
+        ? 'Arama veya kapı süzgecine uyan Drive belgesi bulunamadı.'
+        : allDocs.length === 0
+          ? 'Henüz Drive belgesi kaydı yok.'
+          : 'Bu klasörde henüz belge bulunmuyor.';
+      emptyBox.append(el('p', '', emptyText));
       if (isSearching) {
         const resetBtn = el('button', 'secondary-btn compact-btn', 'Süzgeci sıfırla');
         resetBtn.type = 'button';
@@ -620,8 +617,12 @@ export function renderDocumentsView({
   }
 
   function renderExplorer() {
+    if (!state.docSelectedFolder || state.docSelectedFolder === '__root__') {
+      state.docSelectedFolder = DRIVE_ROOT_FOLDERS[0] || '__all__';
+      expandAncestors(state.docExpandedFolders, state.docSelectedFolder);
+    }
     const result = filterDocumentsBySelection(allDocs, {
-      selectedFolder: state.docSelectedFolder || '__root__',
+      selectedFolder: state.docSelectedFolder,
       gateFilter: state.docGateFilter || 'all',
       query: state.docSearch || '',
       baseFolders: DRIVE_ROOT_FOLDERS,
